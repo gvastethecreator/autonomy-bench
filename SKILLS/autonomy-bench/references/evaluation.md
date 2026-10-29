@@ -44,20 +44,14 @@ Useful derived summaries may include `B - A`, `C - B`, and `C - A` per scoring a
 
 Store evaluator scores separately from worker receipts. Include concise evidence pointers (file, screenshot, observed behavior) and caveats; never request hidden reasoning traces.
 
-## Published quality ranking
+## Per-take evaluation record
 
-Put `evaluation.json` beside the published take. Bind the evaluation to the exact `index.html` bytes with `artifactSha256`. Use `schemas/cell-evaluation.schema.json`.
-
-The public ranking reads artifact-bound `quality-v2` reviews and aggregates them with `tiered-evidence-v3`:
+Put `evaluation.json` beside the published take. Bind the evaluation to the exact `index.html` bytes with `artifactSha256`. Use `schemas/cell-evaluation.schema.json`. The gallery does not read it: it publishes no ranking, tier, or winner, and the record is audit evidence only.
 
 1. Capture every playable take with the same browser viewport and observation sequence: initial state, two automatic samples, one deterministic interaction, page errors, console errors, failed requests, motion deltas, and viewport fit.
-2. Apply four required task gates before comparative ranking: the page loads, the core experience exists, the prompt's expected behavior is visible, and no blocking runtime error occurs. Viewport fit contributes to the separate task score but is not a winner gate.
-3. Compare only current takes from the same benchmark and level. Record both an ordinal preference and clarity, motion and interaction, composition, and craft as separate 0–4 facets.
-4. Assign Pareto tiers across task success and the four quality facets. One model can move above another only when it is no worse on every signal and better on at least one. This preserves real ties and avoids hidden weights.
-5. Keep blind ordinal preference in the audit record, but do not let it change a tier or the order inside one. Stable model id makes tied rows deterministic without presenting a finer quality judgment.
-6. Review historical and incomplete playable takes too, but do not let historical attempts enter the current winner cohort. Delivery status remains visible and does not change the experience review.
-7. Mark one review as provisional. Require two independent reviews, including one human review, for a confirmed result.
-8. Do not assign an aggregate tier until the model has a reviewed current take for every slot in that scope. Publish a winner only when the whole cohort is confirmed and exactly one eligible model occupies Tier 1.
+2. Check four required task gates: the page loads, the core experience exists, the prompt's expected behavior is visible, and no blocking runtime error occurs. Viewport fit contributes to the separate task score but is not a gate.
+3. Compare only takes from the same benchmark and level. Record both an ordinal preference and clarity, motion and interaction, composition, and craft as separate 0–4 facets.
+4. Mark one review as provisional. Two independent reviews, including one human review, make a confirmed record.
 
 Task success, quality facets, blind preference, generation time, output size, public votes, delivery coverage, and showcase repairs remain separate fields. No combined score is published.
 

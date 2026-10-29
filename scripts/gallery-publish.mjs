@@ -318,7 +318,6 @@ export function writeCatalogFile(galleryDir, suite, extras = {}) {
 export const VIEWER_MODULES = [
   'layout.mjs',
   'cell-id.mjs',
-  'gallery-evaluation.mjs',
   'catalog.mjs',
   'model-meta.mjs',
   'run-month.mjs',
