@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Horizon — First-Person Rollercoaster</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --hud-bg: rgba(10, 14, 24, 0.68);
+      --hud-border: rgba(255, 255, 255, 0.14);
+      --accent: #fb7185;
+      --accent-gold: #fbbf24;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090d16;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+    #coaster-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+      touch-action: none;
+    }
+    #coaster-canvas:active {
+      cursor: grabbing;
+    }
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+      min-width: 248px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+    }
+    .section-pill {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(251, 113, 133, 0.2);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      color: #fecdd3;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .metric-label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .metric-value {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .metric-unit {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+    .hud-controls {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+    button.hud-btn {
+      appearance: none;
+      border: 1px solid var(--hud-border);
+      background: var(--hud-bg);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    button.hud-btn:hover {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+    button.hud-btn:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+    button.hud-btn[aria-pressed="true"] {
+      border-color: rgba(251, 191, 36, 0.65);
+      color: var(--accent-gold);
+    }
+    .hint {
+      font-size: 12px;
+      color: rgba(226, 232, 240, 0.78);
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      padding: 7px 12px;
+      border-radius: 10px;
+      backdrop-filter: blur(10px);
+    }
+    @media (max-width: 640px) {
+      .hint { display: none; }
+      .hud-top { right: 16px; min-width: 0; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="coaster-canvas" aria-label="First-person 3D rollercoaster simulation"></canvas>
+
+  <div class="hud-top" aria-live="off">
+    <div class="brand-row">
+      <span class="brand">Apex Horizon Coaster</span>
+      <span class="section-pill" id="section-name">STATION</span>
+    </div>
+    <div class="metrics">
+      <div>
+        <div class="metric-label">Speed</div>
+        <div class="metric-value"><span id="val-speed">40</span><span class="metric-unit">km/h</span></div>
+      </div>
+      <div>
+        <div class="metric-label">Alt</div>
+        <div class="metric-value"><span id="val-alt">6</span><span class="metric-unit">m</span></div>
+      </div>
+      <div>
+        <div class="metric-label">Force</div>
+        <div class="metric-value"><span id="val-g">1.0</span><span class="metric-unit">G</span></div>
+      </div>
+      <div>
+        <div class="metric-label">Lap</div>
+        <div class="metric-value" id="val-lap">1</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-controls">
+    <div class="btn-group">
+      <button type="button" class="hud-btn" id="btn-play" aria-pressed="false">Pause (Space)</button>
+      <button type="button" class="hud-btn" id="btn-speed" aria-pressed="false">Speed: 1.0x (S)</button>
+      <button type="button" class="hud-btn" id="btn-audio" aria-pressed="false">Sound: Off (M)</button>
+      <button type="button" class="hud-btn" id="btn-reset">Center View (R)</button>
+    </div>
+    <div class="hint">Drag to look around · Continuous front-seat ride</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { Sky } from 'three/addons/objects/Sky.js';
+
+    const canvas = document.getElementById('coaster-canvas');
+    const elSpeed = document.getElementById('val-speed');
+    const elAlt = document.getElementById('val-alt');
+    const elG = document.getElementById('val-g');
+    const elLap = document.getElementById('val-lap');
+    const elSection = document.getElementById('section-name');
+    const btnPlay = document.getElementById('btn-play');
+    const btnSpeed = document.getElementById('btn-speed');
+    const btnAudio = document.getElementById('btn-audio');
+    const btnReset = document.getElementById('btn-reset');
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // --- Renderer & Scene ---
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.85;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xd8cbb8, 0.00095);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 2800);
+
+    // --- Sky, Sun & Environment Reflections ---
+    const sky = new Sky();
+    sky.scale.setScalar(4000);
+    scene.add(sky);
+
+    const sunDirection = new THREE.Vector3();
+    const sunPhi = THREE.MathUtils.degToRad(74); // Golden late-afternoon sun
+    const sunTheta = THREE.MathUtils.degToRad(32);
+    sunDirection.setFromSphericalCoords(1, sunPhi, sunTheta);
+
+    const skyUniforms = sky.material.uniforms;
+    skyUniforms.turbidity.value = 6.5;
+    skyUniforms.rayleigh.value = 2.1;
+    skyUniforms.mieCoefficient.value = 0.0045;
+    skyUniforms.mieDirectionalG.value = 0.82;
+    skyUniforms.sunPosition.value.copy(sunDirection);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    skyUniforms.showSunDisc.value = false;
+    const envScene = new THREE.Scene();
+    envScene.add(sky.clone());
+    scene.environment = pmrem.fromScene(envScene, 0.03).texture;
+    scene.environmentIntensity = 0.75;
+    skyUniforms.showSunDisc.value = true;
+    pmrem.dispose();
+
+    const sunLight = new THREE.DirectionalLight(0xfff1d6, 3.2);
+    sunLight.position.copy(sunDirection).multiplyScalar(220);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 20;
+    sunLight.shadow.camera.far = 520;
+    const shadowExtent = 185;
+    sunLight.shadow.camera.left = -shadowExtent;
+    sunLight.shadow.camera.right = shadowExtent;
+    sunLight.shadow.camera.top = shadowExtent;
+    sunLight.shadow.camera.bottom = -shadowExtent;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const hemiLight = new THREE.HemisphereLight(0x9ec5ff, 0x3b4d36, 0.75);
+    scene.add(hemiLight);
+
+    // --- Terrain Height Function (Lagoon in center, terrace at station, hills outside) ---
+    function terrainHeight(x, z) {
+      // Lagoon basin centered around (20, -10)
+      const lx = (x - 22) / 92;
+      const lz = (z + 8) / 68;
+      const lagoonDist = Math.hypot(lx, lz);
+      const basin = -5.5 * Math.exp(-lagoonDist * lagoonDist * 1.65);
+
+      // Gentle surrounding hills well outside the coaster perimeter
+      const radial = Math.hypot(x, z);
+      const outerRise = Math.max(0, (radial - 182) * 0.11);
+      const hillMask = THREE.MathUtils.smoothstep(radial, 165, 230);
+      const undulation =
+        Math.sin(x * 0.024) * Math.cos(z * 0.022) * (1.1 + 3.2 * hillMask) +
+        Math.sin(x * 0.055 + 1.3) * Math.sin(z * 0.049) * 0.85;
+
+      let h = 1.3 + basin + outerRise + undulation * THREE.MathUtils.smoothstep(lagoonDist, 0.65, 1.4);
+
+      // Flatten pad around station [-105..-35, 95]
+      const stDx = Math.max(0, Math.abs(x + 68) - 38);
+      const stDz = Math.max(0, Math.abs(z - 95) - 10);
+      const stFactor = Math.exp(-(stDx * stDx + stDz * stDz) * 0.015);
+      h = THREE.MathUtils.lerp(h, 1.8, stFactor);
+
+      // Keep tunnel trench floor clean on west side [-146, 35..78]
+      const tnDx = Math.max(0, Math.abs(x + 145) - 9);
+      const tnDz = Math.max(0, Math.abs(z - 56) - 26);
+      const tnFactor = Math.exp(-(tnDx * tnDx + tnDz * tnDz) * 0.02);
+      h = THREE.MathUtils.lerp(h, 2.2, tnFactor);
+
+      return h;
+    }
+
+    // --- Closed-Loop Coaster Spline ---
+    const controlPoints = [
+      new THREE.Vector3(-96, 6.4, 95),   // 0: Station approach
+      new THREE.Vector3(-58, 6.4, 95),   // 1: Station platform
+      new THREE.Vector3(-20, 7.2, 95),   // 2: Lift hill base
+      new THREE.Vector3(20, 23.5, 95),   // 3: Lift hill mid
+      new THREE.Vector3(62, 43.5, 95),   // 4: Lift hill upper
+      new THREE.Vector3(96, 54.0, 90),   // 5: Summit crest
+      new THREE.Vector3(126, 45.0, 62),  // 6: Pre-drop turn
+      new THREE.Vector3(132, 20.5, 20),  // 7: Steep 1st drop
+      new THREE.Vector3(102, 3.8, -14),  // 8: Lagoon pull-out skim
+      new THREE.Vector3(48, 4.4, -32),   // 9: Over-water speed sweep
+      new THREE.Vector3(6, 26.5, -76),   // 10: Camelback airtime crest
+      new THREE.Vector3(-38, 10.2, -88), // 11: Valley swoop
+      new THREE.Vector3(-82, 24.5, -74), // 12: Zero-G roll entry
+      new THREE.Vector3(-118, 29.0, -38),// 13: Zero-G roll apex (360° inline twist)
+      new THREE.Vector3(-140, 16.0, 4),  // 14: Zero-G roll exit
+      new THREE.Vector3(-146, 7.2, 38),  // 15: Neon tunnel entry
+      new THREE.Vector3(-145, 7.0, 74),  // 16: Neon tunnel exit
+      new THREE.Vector3(-124, 7.0, 93),  // 17: Final banked turn to brakes
+    ];
+
+    const trackCurve = new THREE.CatmullRomCurve3(controlPoints, true, 'catmullrom', 0.5);
+    trackCurve.arcLengthDivisions = 2400;
+    const trackLength = trackCurve.getLength();
+
+    // --- Precompute Twist-Free Banked Frames & Energy Speed Profile ---
+    const SAMPLES = 1200;
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const rawPos = new Array(SAMPLES);
+    const rawTan = new Array(SAMPLES);
+    const rawR0 = new Array(SAMPLES);
+    const rawU0 = new Array(SAMPLES);
+    const speedProfile = new Float32Array(SAMPLES);
+    const rawBank = new Float32Array(SAMPLES);
+
+    for (let i = 0; i < SAMPLES; i++) {
+      const u = i / SAMPLES;
+      const p = trackCurve.getPointAt(u);
+      const t = trackCurve.getTangentAt(u).normalize();
+      const r0 = new THREE.Vector3().crossVectors(t, worldUp).normalize();
+      const u0 = new THREE.Vector3().crossVectors(r0, t).normalize();
+      rawPos[i] = p;
+      rawTan[i] = t;
+      rawR0[i] = r0;
+      rawU0[i] = u0;
+    }
+
+    // Physical speed profile (m/s): chain lift -> gravity coasting -> smooth brake run
+    const LIFT_START = 0.045;
+    const LIFT_END = 0.235;
+    const BRAKE_START = 0.925;
+    const ROLL_START = 0.625;
+    const ROLL_END = 0.755;
+    const TUNNEL_START = 0.805;
+    const TUNNEL_END = 0.905;
+
+    const liftSpeed = 11.4; // ~41 km/h steady climb
+    const crestEnergyHead = 56.5; // meters total mechanical head
+
+    for (let i = 0; i < SAMPLES; i++) {
+      const u = i / SAMPLES;
+      const y = rawPos[i].y;
+      const gravSpeed = Math.sqrt(Math.max(130, 2 * 9.81 * Math.max(6, crestEnergyHead - y)));
+
+      if (u >= LIFT_START && u <= LIFT_END) {
+        const blendIn = THREE.MathUtils.smoothstep(u, LIFT_START, LIFT_START + 0.03);
+        const blendOut = THREE.MathUtils.smoothstep(u, LIFT_END - 0.025, LIFT_END);
+        const vClimb = THREE.MathUtils.lerp(liftSpeed, gravSpeed, blendOut);
+        speedProfile[i] = THREE.MathUtils.lerp(liftSpeed, vClimb, blendIn);
+      } else if (u > LIFT_END && u < BRAKE_START) {
+        // Gentle aerodynamic energy loss along lap
+        const lapDrag = 1.0 - 0.09 * ((u - LIFT_END) / (BRAKE_START - LIFT_END));
+        speedProfile[i] = Math.max(12.5, gravSpeed * lapDrag);
+      } else {
+        // Brake run & station pass-through
+        const uFromBrake = u >= BRAKE_START ? (u - BRAKE_START) : (u + 1 - BRAKE_START);
+        const brakeSpan = (1 - BRAKE_START) + LIFT_START;
+        const k = THREE.MathUtils.smoothstep(uFromBrake / brakeSpan, 0.0, 0.55);
+        speedProfile[i] = THREE.MathUtils.lerp(Math.min(gravSpeed * 0.91, 23.0), liftSpeed, k);
+      }
+    }
+
+    // Smooth speed profile periodically so transitions have zero acceleration spikes
+    const smoothPass = (arr, radius) => {
+      const out = new Float32Array(SAMPLES);
+      for (let i = 0; i < SAMPLES; i++) {
+        let sum = 0;
+        let wSum = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const w = radius + 1 - Math.abs(k);
+          sum += arr[(i + k + SAMPLES) % SAMPLES] * w;
+          wSum += w;
+        }
+        out[i] = sum / wSum;
+      }
+      return out;
+    };
+    const speeds = smoothPass(speedProfile, 18);
+
+    // Compute natural lateral-acceleration banking around closed loop
+    const ds = trackLength / SAMPLES;
+    for (let i = 0; i < SAMPLES; i++) {
+      const prev = rawTan[(i - 3 + SAMPLES) % SAMPLES];
+      const next = rawTan[(i + 3) % SAMPLES];
+      const dTanDs = new THREE.Vector3().subVectors(next, prev).divideScalar(6 * ds);
+      const latCurvature = dTanDs.dot(rawR0[i]);
+      const v = speeds[i];
+      // Bank into turn so lateral Gs convert into comfortable positive seat Gs
+      let bank = Math.atan2(-latCurvature * v * v * 0.88, 9.81);
+      const u = i / SAMPLES;
+      // Keep station and lift hill level
+      if (u < LIFT_END - 0.02 || u > 0.965) {
+        const flatFade = u > 0.965
+          ? 1 - THREE.MathUtils.smoothstep(u, 0.965, 0.99)
+          : THREE.MathUtils.smoothstep(u, LIFT_END - 0.04, LIFT_END - 0.01);
+        bank *= flatFade;
+      }
+      rawBank[i] = THREE.MathUtils.clamp(bank, -1.28, 1.28);
+    }
+    const autoBank = smoothPass(smoothPass(rawBank, 22), 16);
+
+    // Final frames with seamless 360° Zero-G Heartline Roll added
+    const frames = new Array(SAMPLES + 1);
+    let maxAbsDotUp = 0;
+    let minClearance = Infinity;
+
+    function rollTwistAt(u) {
+      if (u <= ROLL_START) return 0;
+      if (u >= ROLL_END) return Math.PI * 2;
+      const x = (u - ROLL_START) / (ROLL_END - ROLL_START);
+      // Quintic smoothstep for zero angular-acceleration jerk at roll entry/exit
+      const s = x * x * x * (x * (x * 6 - 15) + 10);
+      return s * Math.PI * 2;
+    }
+
+    for (let i = 0; i <= SAMPLES; i++) {
+      const idx = i % SAMPLES;
+      const u = i / SAMPLES;
+      const phi = autoBank[idx] + rollTwistAt(u);
+      const c = Math.cos(phi);
+      const s = Math.sin(phi);
+      const r0 = rawR0[idx];
+      const u0 = rawU0[idx];
+
+      const right = new THREE.Vector3()
+        .addScaledVector(r0, c)
+        .addScaledVector(u0, s)
+        .normalize();
+      const up = new THREE.Vector3()
+        .addScaledVector(r0, -s)
+        .addScaledVector(u0, c)
+        .normalize();
+
+      const pos = rawPos[idx];
+      const tan = rawTan[idx];
+      if (i < SAMPLES) {
+        maxAbsDotUp = Math.max(maxAbsDotUp, Math.abs(tan.y));
+        const surfaceY = Math.max(0, terrainHeight(pos.x, pos.z));
+        minClearance = Math.min(minClearance, pos.y - surfaceY);
+      }
+
+      frames[i] = {
+        pos,
+        tan,
+        right,
+        up,
+        phi,
+        speed: speeds[idx],
+      };
+    }
+
+    // Cumulative lap-time table so the distant sister train stays phase-locked half a lap ahead
+    const cumTime = new Float32Array(SAMPLES + 1);
+    for (let i = 0; i < SAMPLES; i++) {
+      const vAvg = 0.5 * (frames[i].speed + frames[i + 1].speed);
+      cumTime[i + 1] = cumTime[i] + ds / vAvg;
+    }
+    const lapDuration = cumTime[SAMPLES];
+
+    function uFromRideTime(tSec) {
+      const t = ((tSec % lapDuration) + lapDuration) % lapDuration;
+      let lo = 0;
+      let hi = SAMPLES;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cumTime[mid] <= t) lo = mid;
+        else hi = mid;
+      }
+      const span = Math.max(1e-5, cumTime[lo + 1] - cumTime[lo]);
+      return (lo + (t - cumTime[lo]) / span) / SAMPLES;
+    }
+
+    // Interpolate smooth coaster frame at any u in [0, 1)
+    const tmpFrame = {
+      pos: new THREE.Vector3(),
+      tan: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      up: new THREE.Vector3(),
+      speed: liftSpeed,
+      phi: 0,
+    };
+
+    function sampleFrame(u, out = tmpFrame) {
+      const wrapped = ((u % 1) + 1) % 1;
+      const f = wrapped * SAMPLES;
+      const i0 = Math.floor(f);
+      const alpha = f - i0;
+      const a = frames[i0];
+      const b = frames[i0 + 1];
+
+      out.pos.lerpVectors(a.pos, b.pos, alpha);
+      out.tan.lerpVectors(a.tan, b.tan, alpha).normalize();
+      out.right.lerpVectors(a.right, b.right, alpha).normalize();
+      out.up.crossVectors(out.right, out.tan).normalize();
+      out.right.crossVectors(out.tan, out.up).normalize();
+      out.speed = THREE.MathUtils.lerp(a.speed, b.speed, alpha);
+      out.phi = THREE.MathUtils.lerp(a.phi, b.phi, alpha);
+      return out;
+    }
+
+    // --- Swept Tube Builder (Exact Seam Closure & Banked Alignment) ---
+    function buildSweptTube({
+      step = 1,
+      radialSegs = 8,
+      radius = 0.07,
+      offsetR = 0,
+      offsetU = 0,
+      uStart = 0,
+      uEnd = 1,
+      closed = true,
+      inward = false,
+    }) {
+      const iStart = Math.round(uStart * SAMPLES);
+      const iEnd = Math.round(uEnd * SAMPLES);
+      const rings = [];
+      for (let i = iStart; i <= iEnd; i += step) rings.push(i);
+      if (rings[rings.length - 1] !== iEnd) rings.push(iEnd);
+
+      const ringCount = rings.length;
+      const vertsPerRing = radialSegs + 1;
+      const positions = new Float32Array(ringCount * vertsPerRing * 3);
+      const normals = new Float32Array(ringCount * vertsPerRing * 3);
+      const uvs = new Float32Array(ringCount * vertsPerRing * 2);
+      const indices = [];
+
+      const center = new THREE.Vector3();
+      const norm = new THREE.Vector3();
+
+      for (let r = 0; r < ringCount; r++) {
+        const fi = closed && r === ringCount - 1 ? 0 : rings[r];
+        const fr = frames[fi];
+        center.copy(fr.pos)
+          .addScaledVector(fr.right, offsetR)
+          .addScaledVector(fr.up, offsetU);
+
+        for (let j = 0; j <= radialSegs; j++) {
+          const ang = (j / radialSegs) * Math.PI * 2;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          norm.set(0, 0, 0)
+            .addScaledVector(fr.right, ca)
+            .addScaledVector(fr.up, sa);
+
+          const vi = (r * vertsPerRing + j) * 3;
+          positions[vi] = center.x + norm.x * radius;
+          positions[vi + 1] = center.y + norm.y * radius;
+          positions[vi + 2] = center.z + norm.z * radius;
+
+          const sign = inward ? -1 : 1;
+          normals[vi] = norm.x * sign;
+          normals[vi + 1] = norm.y * sign;
+          normals[vi + 2] = norm.z * sign;
+
+          const ui = (r * vertsPerRing + j) * 2;
+          uvs[ui] = j / radialSegs;
+          uvs[ui + 1] = rings[r] / SAMPLES * 60;
+        }
+      }
+
+      for (let r = 0; r < ringCount - 1; r++) {
+        for (let j = 0; j < radialSegs; j++) {
+          const a = r * vertsPerRing + j;
+          const b = (r + 1) * vertsPerRing + j;
+          const c = (r + 1) * vertsPerRing + (j + 1);
+          const d = r * vertsPerRing + (j + 1);
+          if (inward) {
+            indices.push(a, d, b, b, d, c);
+          } else {
+            indices.push(a, b, d, b, c, d);
+          }
+        }
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      return geom;
+    }
+
+    // --- Build Coaster Track, Ties, Lift Chain & Support Columns ---
+    const RAIL_HALF_GAUGE = 0.58;
+    const SPINE_OFFSET_U = -0.46;
+
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0xf43f5e,
+      metalness: 0.78,
+      roughness: 0.24,
+    });
+    const spineMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.68,
+      roughness: 0.36,
+    });
+    const tieMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      metalness: 0.65,
+      roughness: 0.4,
+    });
+
+    const leftRail = new THREE.Mesh(
+      buildSweptTube({ step: 1, radialSegs: 8, radius: 0.068, offsetR: -RAIL_HALF_GAUGE, offsetU: 0 }),
+      railMat
+    );
+    const rightRail = new THREE.Mesh(
+      buildSweptTube({ step: 1, radialSegs: 8, radius: 0.068, offsetR: RAIL_HALF_GAUGE, offsetU: 0 }),
+      railMat
+    );
+    const centerSpine = new THREE.Mesh(
+      buildSweptTube({ step: 1, radialSegs: 10, radius: 0.145, offsetR: 0, offsetU: SPINE_OFFSET_U }),
+      spineMat
+    );
+    leftRail.castShadow = true;
+    rightRail.castShadow = true;
+    centerSpine.castShadow = true;
+    scene.add(leftRail, rightRail, centerSpine);
+
+    // Chain-lift trough along climb
+    const chainMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      metalness: 0.82,
+      roughness: 0.3,
+    });
+    const chainTrough = new THREE.Mesh(
+      buildSweptTube({
+        step: 1,
+        radialSegs: 6,
+        radius: 0.075,
+        offsetR: 0,
+        offsetU: -0.08,
+        uStart: LIFT_START - 0.01,
+        uEnd: LIFT_END,
+        closed: false,
+      }),
+      chainMat
+    );
+    scene.add(chainTrough);
+
+    // V-shaped steel cross-ties (InstancedMesh)
+    const tieStep = 2;
+    const tieCount = Math.floor(SAMPLES / tieStep);
+    const strutLen = Math.hypot(RAIL_HALF_GAUGE, -SPINE_OFFSET_U);
+    const strutAngle = Math.atan2(-SPINE_OFFSET_U, RAIL_HALF_GAUGE);
+    const strutGeom = new THREE.BoxGeometry(strutLen, 0.055, 0.09);
+    const tiesInstanced = new THREE.InstancedMesh(strutGeom, tieMat, tieCount * 2);
+    tiesInstanced.castShadow = true;
+
+    const mBasis = new THREE.Matrix4();
+    const mLocal = new THREE.Matrix4();
+    const mFinal = new THREE.Matrix4();
+    const backVec = new THREE.Vector3();
+    const tiePos = new THREE.Vector3();
+
+    for (let i = 0; i < tieCount; i++) {
+      const fr = frames[i * tieStep];
+      backVec.copy(fr.tan).negate();
+      mBasis.makeBasis(fr.right, fr.up, backVec);
+      mBasis.setPosition(fr.pos);
+
+      // Left V-strut
+      mLocal.makeRotationZ(-strutAngle);
+      mLocal.setPosition(-RAIL_HALF_GAUGE * 0.5, SPINE_OFFSET_U * 0.5, 0);
+      mFinal.multiplyMatrices(mBasis, mLocal);
+      tiesInstanced.setMatrixAt(i * 2, mFinal);
+
+      // Right V-strut
+      mLocal.makeRotationZ(strutAngle);
+      mLocal.setPosition(RAIL_HALF_GAUGE * 0.5, SPINE_OFFSET_U * 0.5, 0);
+      mFinal.multiplyMatrices(mBasis, mLocal);
+      tiesInstanced.setMatrixAt(i * 2 + 1, mFinal);
+    }
+    scene.add(tiesInstanced);
+
+    // Steel Support Columns + Concrete Footers
+    const supportTransforms = [];
+    const footerPositions = [];
+    const supportMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      metalness: 0.6,
+      roughness: 0.42,
+    });
+    const footerMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      roughness: 0.85,
+      metalness: 0.1,
+    });
+
+    for (let i = 0; i < SAMPLES; i += 22) {
+      const u = i / SAMPLES;
+      // Skip inside neon tunnel and during inverted portion of Zero-G roll (spine spans cleanly)
+      if (u > TUNNEL_START - 0.01 && u < TUNNEL_END + 0.01) continue;
+      const rollPhase = rollTwistAt(u);
+      if (rollPhase > 0.55 && rollPhase < Math.PI * 2 - 0.55) continue;
+
+      const fr = frames[i];
+      const topPoint = fr.pos.clone().addScaledVector(fr.up, SPINE_OFFSET_U - 0.08);
+      const groundY = terrainHeight(topPoint.x, topPoint.z);
+      const height = topPoint.y - groundY;
+      if (height < 1.2) continue;
+
+      supportTransforms.push({ x: topPoint.x, z: topPoint.z, bottomY: groundY - 0.4, topY: topPoint.y });
+      footerPositions.push({ x: topPoint.x, y: Math.max(groundY, -0.15), z: topPoint.z });
+    }
+
+    const colGeom = new THREE.CylinderGeometry(0.19, 0.25, 1, 10);
+    const colsMesh = new THREE.InstancedMesh(colGeom, supportMat, supportTransforms.length);
+    colsMesh.castShadow = true;
+    colsMesh.receiveShadow = true;
+
+    const footGeom = new THREE.CylinderGeometry(0.52, 0.65, 0.9, 10);
+    const footMesh = new THREE.InstancedMesh(footGeom, footerMat, footerPositions.length);
+    footMesh.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    supportTransforms.forEach((s, idx) => {
+      const h = s.topY - s.bottomY;
+      dummy.position.set(s.x, s.bottomY + h * 0.5, s.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, h, 1);
+      dummy.updateMatrix();
+      colsMesh.setMatrixAt(idx, dummy.matrix);
+    });
+    footerPositions.forEach((f, idx) => {
+      dummy.position.set(f.x, f.y, f.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      footMesh.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(colsMesh, footMesh);
+
+    // --- Terrain Mesh & Turquoise Lagoon ---
+    const terrainSize = 2200;
+    const terrainSegs = 220;
+    const terrainGeom = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSegs, terrainSegs);
+    terrainGeom.rotateX(-Math.PI / 2);
+
+    const tPos = terrainGeom.attributes.position;
+    const tColors = new Float32Array(tPos.count * 3);
+    const cSand = new THREE.Color(0xd6c198);
+    const cGrass = new THREE.Color(0x3f6a3e);
+    const cHighGrass = new THREE.Color(0x567d46);
+    const cRock = new THREE.Color(0x646c75);
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < tPos.count; i++) {
+      const x = tPos.getX(i);
+      const z = tPos.getZ(i);
+      const y = terrainHeight(x, z);
+      tPos.setY(i, y);
+
+      if (y < 0.9) {
+        tmpCol.copy(cSand);
+      } else if (y < 9.5) {
+        tmpCol.lerpColors(cGrass, cHighGrass, (y - 0.9) / 8.6);
+      } else {
+        tmpCol.lerpColors(cHighGrass, cRock, Math.min(1, (y - 9.5) / 14));
+      }
+      tColors[i * 3] = tmpCol.r;
+      tColors[i * 3 + 1] = tmpCol.g;
+      tColors[i * 3 + 2] = tmpCol.b;
+    }
+    terrainGeom.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+    terrainGeom.computeVertexNormals();
+
+    const terrainMesh = new THREE.Mesh(
+      terrainGeom,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.03 })
+    );
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    // Sparkling Lagoon Water
+    const waterGeom = new THREE.CircleGeometry(118, 64);
+    waterGeom.rotateX(-Math.PI / 2);
+    const waterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0ea5e9,
+      roughness: 0.12,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.09,
+      reflectivity: 0.92,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const waterMesh = new THREE.Mesh(waterGeom, waterMat);
+    waterMesh.position.set(22, 0.0, -8);
+    waterMesh.receiveShadow = true;
+    scene.add(waterMesh);
+
+    // --- Station Pavilion ---
+    const stationGroup = new THREE.Group();
+    stationGroup.position.set(-64, 1.8, 95);
+
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78, metalness: 0.15 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.45 });
+
+    const leftDeck = new THREE.Mesh(new THREE.BoxGeometry(46, 3.8, 4.2), deckMat);
+    leftDeck.position.set(0, 1.9, -4.4);
+    leftDeck.receiveShadow = true;
+    const rightDeck = new THREE.Mesh(new THREE.BoxGeometry(46, 3.8, 4.2), deckMat);
+    rightDeck.position.set(0, 1.9, 4.4);
+    rightDeck.receiveShadow = true;
+
+    const stationRoof = new THREE.Mesh(new THREE.BoxGeometry(48, 0.65, 14.5), roofMat);
+    stationRoof.position.set(0, 9.6, 0);
+    stationRoof.castShadow = true;
+
+    const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(48.3, 0.22, 14.8), trimMat);
+    roofTrim.position.set(0, 9.22, 0);
+
+    const pillarGeom = new THREE.CylinderGeometry(0.22, 0.22, 9.5, 8);
+    for (let px = -20; px <= 20; px += 10) {
+      for (const pz of [-6.2, 6.2]) {
+        const p = new THREE.Mesh(pillarGeom, supportMat);
+        p.position.set(px, 4.75, pz);
+        p.castShadow = true;
+        stationGroup.add(p);
+      }
+    }
+    stationGroup.add(leftDeck, rightDeck, stationRoof, roofTrim);
+    scene.add(stationGroup);
+
+    // --- Glowing Sci-Fi Neon Tunnel (Swept Around Exact Track Frames) ---
+    const tunnelWallMat = new THREE.MeshStandardMaterial({
+      color: 0x0b1120,
+      roughness: 0.55,
+      metalness: 0.45,
+      side: THREE.DoubleSide,
+    });
+    const tunnelShell = new THREE.Mesh(
+      buildSweptTube({
+        step: 2,
+        radialSegs: 16,
+        radius: 3.6,
+        offsetR: 0,
+        offsetU: 0.55,
+        uStart: TUNNEL_START,
+        uEnd: TUNNEL_END,
+        closed: false,
+        inward: true,
+      }),
+      tunnelWallMat
+    );
+    scene.add(tunnelShell);
+
+    const ringGeom = new THREE.TorusGeometry(3.38, 0.085, 8, 24);
+    const neonColors = [0x22d3ee, 0xf43f5e, 0xfbbf24];
+    const tunnelRings = [];
+    const iTunStart = Math.round(TUNNEL_START * SAMPLES) + 3;
+    const iTunEnd = Math.round(TUNNEL_END * SAMPLES) - 3;
+    let ringIdx = 0;
+    for (let i = iTunStart; i <= iTunEnd; i += 6) {
+      const fr = frames[i];
+      const mat = new THREE.MeshBasicMaterial({ color: neonColors[ringIdx % neonColors.length] });
+      const ring = new THREE.Mesh(ringGeom, mat);
+      backVec.copy(fr.tan).negate();
+      mBasis.makeBasis(fr.right, fr.up, backVec);
+      ring.quaternion.setFromRotationMatrix(mBasis);
+      ring.position.copy(fr.pos).addScaledVector(fr.up, 0.55);
+      scene.add(ring);
+      tunnelRings.push({ mesh: ring, baseColor: new THREE.Color(neonColors[ringIdx % neonColors.length]), phase: ringIdx * 0.55 });
+      ringIdx++;
+    }
+
+    // --- Theme Park Landmark: Giant Rotating Ferris Wheel ---
+    const ferrisGroup = new THREE.Group();
+    const fx = -8;
+    const fz = 32;
+    ferrisGroup.position.set(fx, terrainHeight(fx, fz), fz);
+    ferrisGroup.rotation.y = 0.42;
+
+    const wheelRadius = 24;
+    const hubHeight = 28;
+    const legGeom = new THREE.CylinderGeometry(0.42, 0.65, 31, 10);
+    for (const side of [-3.4, 3.4]) {
+      for (const tilt of [-0.26, 0.26]) {
+        const leg = new THREE.Mesh(legGeom, supportMat);
+        leg.position.set(Math.sin(tilt) * 8, 14.5, side);
+        leg.rotation.z = -tilt;
+        leg.castShadow = true;
+        ferrisGroup.add(leg);
+      }
+    }
+
+    const wheelRotor = new THREE.Group();
+    wheelRotor.position.set(0, hubHeight, 0);
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.35,
+      roughness: 0.3,
+    });
+    for (const wz of [-1.8, 1.8]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(wheelRadius, 0.26, 8, 40), rimMat);
+      rim.position.z = wz;
+      wheelRotor.add(rim);
+    }
+
+    const spokeGeom = new THREE.CylinderGeometry(0.08, 0.08, wheelRadius * 2, 6);
+    const gondolaGeom = new THREE.BoxGeometry(2.2, 2.5, 2.4);
+    const gondolas = [];
+    const gondolaPalette = [0xf43f5e, 0xfbbf24, 0x38bdf8, 0xa855f7, 0x34d399];
+    const GONDOLA_COUNT = 14;
+
+    for (let i = 0; i < GONDOLA_COUNT; i++) {
+      const ang = (i / GONDOLA_COUNT) * Math.PI * 2;
+      if (i < GONDOLA_COUNT / 2) {
+        const sp1 = new THREE.Mesh(spokeGeom, supportMat);
+        sp1.rotation.z = ang;
+        sp1.position.z = -1.8;
+        const sp2 = sp1.clone();
+        sp2.position.z = 1.8;
+        wheelRotor.add(sp1, sp2);
+      }
+      const pivot = new THREE.Group();
+      pivot.position.set(Math.cos(ang) * wheelRadius, Math.sin(ang) * wheelRadius, 0);
+      const cab = new THREE.Mesh(
+        gondolaGeom,
+        new THREE.MeshStandardMaterial({ color: gondolaPalette[i % gondolaPalette.length], roughness: 0.35 })
+      );
+      cab.position.y = -1.35;
+      pivot.add(cab);
+      wheelRotor.add(pivot);
+      gondolas.push(pivot);
+    }
+    ferrisGroup.add(wheelRotor);
+    scene.add(ferrisGroup);
+
+    // --- Stylized Park Trees (InstancedMesh with Guaranteed Track Clearance) ---
+    function minTrackDistXZ(x, z) {
+      let bestSq = Infinity;
+      for (let i = 0; i < SAMPLES; i += 4) {
+        const dx = x - frames[i].pos.x;
+        const dz = z - frames[i].pos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestSq) bestSq = dSq;
+      }
+      return Math.sqrt(bestSq);
+    }
+
+    const treeSpots = [];
+    let seed = 42197;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    for (let attempt = 0; attempt < 1100 && treeSpots.length < 240; attempt++) {
+      const r = 30 + rand() * 235;
+      const th = rand() * Math.PI * 2;
+      const x = Math.cos(th) * r;
+      const z = Math.sin(th) * r;
+      const y = terrainHeight(x, z);
+      if (y < 1.25) continue; // Keep out of water
+      if (Math.hypot(x - fx, z - fz) < 22) continue; // Keep clear of Ferris wheel
+      if (minTrackDistXZ(x, z) < 10.5) continue; // Keep clear of coaster track & supports
+      treeSpots.push({ x, y, z, s: 0.78 + rand() * 0.72, rot: rand() * Math.PI * 2 });
+    }
+
+    const trunkMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.28, 0.42, 2.8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 }),
+      treeSpots.length
+    );
+    const canopyLower = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(2.3, 4.8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x2d5a36, roughness: 0.82 }),
+      treeSpots.length
+    );
+    const canopyUpper = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1.7, 3.9, 7),
+      new THREE.MeshStandardMaterial({ color: 0x3b7243, roughness: 0.8 }),
+      treeSpots.length
+    );
+    canopyLower.castShadow = true;
+    canopyUpper.castShadow = true;
+
+    treeSpots.forEach((t, idx) => {
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.setScalar(t.s);
+
+      dummy.position.set(t.x, t.y + 1.3 * t.s, t.z);
+      dummy.updateMatrix();
+      trunkMesh.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(t.x, t.y + 4.0 * t.s, t.z);
+      dummy.updateMatrix();
+      canopyLower.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(t.x, t.y + 6.2 * t.s, t.z);
+      dummy.updateMatrix();
+      canopyUpper.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(trunkMesh, canopyLower, canopyUpper);
+
+    // --- First-Person Coaster Car Cockpit & Camera Rig ---
+    function createCarMesh(primaryHex, stripeHex, isFirstPerson = false) {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshPhysicalMaterial({
+        color: primaryHex,
+        metalness: 0.55,
+        roughness: 0.22,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.12,
+      });
+      const darkTrim = new THREE.MeshStandardMaterial({
+        color: 0x111827,
+        roughness: 0.45,
+        metalness: 0.35,
+      });
+      const stripeMat = new THREE.MeshStandardMaterial({
+        color: stripeHex,
+        metalness: 0.65,
+        roughness: 0.25,
+      });
+
+      // Sleek low-profile aerodynamic nose cowling framing the bottom of the front-seat view
+      const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.58, 1.05, 18), bodyMat);
+      hood.rotation.x = Math.PI / 2;
+      hood.scale.set(1.05, 1.0, 0.42);
+      hood.position.set(0, 0.36, -0.92);
+
+      const noseCone = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.36, 0.52, 18), bodyMat);
+      noseCone.rotation.x = Math.PI / 2;
+      noseCone.scale.set(1.05, 1.0, 0.42);
+      noseCone.position.set(0, 0.31, -1.66);
+
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 1.38), stripeMat);
+      stripe.position.set(0, 0.54, -1.06);
+      stripe.rotation.x = 0.08;
+
+      // Padded lap-bar / front grab handle tucked at bottom of viewport
+      const grabBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.92, 12), darkTrim);
+      grabBar.rotation.z = Math.PI / 2;
+      grabBar.position.set(0, 0.64, -0.54);
+
+      for (const sx of [-0.42, 0.42]) {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 8), stripeMat);
+        arm.position.set(sx, 0.52, -0.54);
+        group.add(arm);
+      }
+
+      // Glowing nose headlights
+      const lensMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      for (const lx of [-0.26, 0.26]) {
+        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), lensMat);
+        lens.position.set(lx, 0.34, -1.78);
+        group.add(lens);
+      }
+
+      group.add(hood, noseCone, stripe, grabBar);
+
+      if (!isFirstPerson) {
+        // Chassis & seat backs for the distant sister train
+        const tub = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.48, 2.2), bodyMat);
+        tub.position.set(0, 0.42, -0.35);
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.65, 0.22), darkTrim);
+        seatBack.position.set(0, 0.85, 0.45);
+        group.add(tub, seatBack);
+      }
+      return group;
+    }
+
+    const playerRig = new THREE.Group();
+    const playerCar = createCarMesh(0xe11d48, 0xfbbf24, true);
+    playerRig.add(playerCar);
+
+    // Nose spotlight illuminating rails & dark tunnel walls ahead
+    const headLight = new THREE.SpotLight(0xfffbeb, 18, 42, 0.58, 0.55, 1.2);
+    headLight.position.set(0, 0.48, -1.65);
+    headLight.target.position.set(0, 0.2, -14);
+    playerRig.add(headLight, headLight.target);
+
+    const eyePivot = new THREE.Group();
+    eyePivot.position.set(0, 1.22, 0.04);
+    camera.rotation.set(THREE.MathUtils.degToRad(-2.5), 0, 0);
+    eyePivot.add(camera);
+    playerRig.add(eyePivot);
+    scene.add(playerRig);
+
+    // Phase-locked 3-car sister train half a lap ahead for living-park parallax
+    const sisterCars = [0, 1, 2].map((idx) => {
+      const c = createCarMesh(0x0284c7, 0xf8fafc, false);
+      scene.add(c);
+      return { mesh: c, arcOffset: -idx * 2.65 };
+    });
+
+    // --- High-Speed Wind Motes Around Camera ---
+    const MOTE_COUNT = 140;
+    const motePos = new Float32Array(MOTE_COUNT * 3);
+    for (let i = 0; i < MOTE_COUNT; i++) {
+      const ang = rand() * Math.PI * 2;
+      const rad = 1.6 + rand() * 4.2;
+      motePos[i * 3] = Math.cos(ang) * rad;
+      motePos[i * 3 + 1] = 1.1 + Math.sin(ang) * rad * 0.7;
+      motePos[i * 3 + 2] = -2 - rand() * 24;
+    }
+    const moteGeom = new THREE.BufferGeometry();
+    moteGeom.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 2.0,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    });
+    const windMotes = new THREE.Points(moteGeom, moteMat);
+    playerRig.add(windMotes);
+
+    // --- Optional Web Audio Procedural Coaster Soundscape ---
+    let audioCtx = null;
+    let windGain = null;
+    let windFilter = null;
+    let rumbleOsc = null;
+    let rumbleGain = null;
+    let audioEnabled = false;
+    let clickAccum = 0;
+
+    function initAudio() {
+      if (audioCtx) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+
+      // Filtered noise buffer for wind rush
+      const bufSize = audioCtx.sampleRate * 2;
+      const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      let b0 = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.97 * b0 + 0.03 * white;
+        data[i] = b0 * 3.5;
+      }
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      noiseSrc.loop = true;
+
+      windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = 'bandpass';
+      windFilter.frequency.value = 360;
+      windFilter.Q.value = 0.7;
+
+      windGain = audioCtx.createGain();
+      windGain.gain.value = 0.0001;
+
+      noiseSrc.connect(windFilter).connect(windGain).connect(audioCtx.destination);
+      noiseSrc.start();
+
+      // Subtle steel-rail wheel hum
+      rumbleOsc = audioCtx.createOscillator();
+      rumbleOsc.type = 'sawtooth';
+      rumbleOsc.frequency.value = 58;
+      const rumbleFilter = audioCtx.createBiquadFilter();
+      rumbleFilter.type = 'lowpass';
+      rumbleFilter.frequency.value = 135;
+      rumbleGain = audioCtx.createGain();
+      rumbleGain.gain.value = 0.0001;
+      rumbleOsc.connect(rumbleFilter).connect(rumbleGain).connect(audioCtx.destination);
+      rumbleOsc.start();
+    }
+
+    function triggerChainClick() {
+      if (!audioCtx || !audioEnabled) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.028);
+      g.gain.setValueAtTime(0.055, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.032);
+    }
+
+    // --- Interactive Controls & Drag Head-Look ---
+    let paused = false;
+    let speedMultiplier = 1.0;
+    let isDragging = false;
+    let lastPtrX = 0;
+    let lastPtrY = 0;
+    let targetLookYaw = 0;
+    let targetLookPitch = 0;
+    let curLookYaw = 0;
+    let curLookPitch = 0;
+    let idleLookTimer = 0;
+
+    function togglePause() {
+      paused = !paused;
+      btnPlay.textContent = paused ? 'Resume (Space)' : 'Pause (Space)';
+      btnPlay.setAttribute('aria-pressed', String(paused));
+      if (audioCtx && windGain && rumbleGain && paused) {
+        windGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
+        rumbleGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
+      }
+    }
+
+    function toggleSpeed() {
+      speedMultiplier = speedMultiplier === 1.0 ? 1.4 : 1.0;
+      const boosted = speedMultiplier > 1.0;
+      btnSpeed.textContent = `Speed: ${speedMultiplier.toFixed(1)}x (S)`;
+      btnSpeed.setAttribute('aria-pressed', String(boosted));
+    }
+
+    function toggleAudio() {
+      initAudio();
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      audioEnabled = !audioEnabled;
+      btnAudio.textContent = audioEnabled ? 'Sound: On (M)' : 'Sound: Off (M)';
+      btnAudio.setAttribute('aria-pressed', String(audioEnabled));
+      if (!audioEnabled && windGain && rumbleGain) {
+        windGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
+        rumbleGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
+      }
+    }
+
+    function resetLook() {
+      targetLookYaw = 0;
+      targetLookPitch = 0;
+      idleLookTimer = 10;
+    }
+
+    btnPlay.addEventListener('click', togglePause);
+    btnSpeed.addEventListener('click', toggleSpeed);
+    btnAudio.addEventListener('click', toggleAudio);
+    btnReset.addEventListener('click', resetLook);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePause();
+      } else if (e.code === 'KeyS') {
+        toggleSpeed();
+      } else if (e.code === 'KeyM') {
+        toggleAudio();
+      } else if (e.code === 'KeyR') {
+        resetLook();
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      idleLookTimer = 0;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastPtrX;
+      const dy = e.clientY - lastPtrY;
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      targetLookYaw = THREE.MathUtils.clamp(targetLookYaw - dx * 0.0038, -0.78, 0.78);
+      targetLookPitch = THREE.MathUtils.clamp(targetLookPitch - dy * 0.0032, -0.45, 0.45);
+      idleLookTimer = 0;
+    });
+    const stopDrag = () => { isDragging = false; };
+    canvas.addEventListener('pointerup', stopDrag);
+    canvas.addEventListener('pointercancel', stopDrag);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- Section Name Lookup ---
+    function sectionAt(u) {
+      if (u < LIFT_START) return 'STATION';
+      if (u < LIFT_END) return 'CHAIN LIFT';
+      if (u < 0.36) return 'FIRST DROP';
+      if (u < 0.50) return 'LAGOON SKIM';
+      if (u < ROLL_START) return 'AIRTIME HILL';
+      if (u < ROLL_END) return 'ZERO-G ROLL';
+      if (u < TUNNEL_START) return 'WEST SWOOP';
+      if (u < TUNNEL_END) return 'NEON TUNNEL';
+      return 'BRAKE RUN';
+    }
+
+    // --- Continuous Playback Loop ---
+    const timer = new THREE.Timer();
+    timer.connect(document);
+
+    let rideU = 0.012; // Start rolling straight out of the station into the lift hill
+    let rideClock = cumTime[Math.round(rideU * SAMPLES)];
+    let currentSpeed = sampleFrame(rideU).speed;
+    let lapCount = 1;
+    let elapsedTotal = 0;
+    let smoothG = 1.0;
+    let fpsSmooth = 60;
+
+    const prevVel = new THREE.Vector3();
+    const curVel = new THREE.Vector3();
+    const accelVec = new THREE.Vector3();
+    const gTotalVec = new THREE.Vector3();
+    const rigMatrix = new THREE.Matrix4();
+    const sisterFrame = {
+      pos: new THREE.Vector3(),
+      tan: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      up: new THREE.Vector3(),
+      speed: 0,
+      phi: 0,
+    };
+
+    const initFr = sampleFrame(rideU);
+    prevVel.copy(initFr.tan).multiplyScalar(currentSpeed);
+
+    window.__coaster = {
+      get u() { return rideU; },
+      get speedKmh() { return Math.round(currentSpeed * 3.6); },
+      get altitude() { return Number(playerRig.position.y.toFixed(1)); },
+      get gForce() { return Number(smoothG.toFixed(2)); },
+      get lap() { return lapCount; },
+      get section() { return sectionAt(rideU); },
+      get paused() { return paused; },
+      get fps() { return Math.round(fpsSmooth); },
+      trackLength: Number(trackLength.toFixed(1)),
+      lapDuration: Number(lapDuration.toFixed(1)),
+      maxAbsDotUp: Number(maxAbsDotUp.toFixed(3)),
+      minClearance: Number(minClearance.toFixed(2)),
+    };
+
+    function animate(timestamp) {
+      timer.update(timestamp);
+      const rawDt = timer.getDelta();
+      const dt = Math.min(rawDt, 0.05);
+      if (rawDt > 1e-4) fpsSmooth += (1 / rawDt - fpsSmooth) * 0.08;
+
+      if (!paused && dt > 0) {
+        elapsedTotal += dt;
+
+        // Advance continuously along arc-length curve
+        const targetFr = sampleFrame(rideU);
+        const desiredSpeed = targetFr.speed * speedMultiplier;
+        currentSpeed += (desiredSpeed - currentSpeed) * Math.min(1, dt * 6.0);
+
+        const prevU = rideU;
+        const deltaS = currentSpeed * dt;
+        rideU = (rideU + deltaS / trackLength) % 1;
+        if (rideU < prevU) lapCount++;
+
+        rideClock = (rideClock + dt * speedMultiplier) % lapDuration;
+
+        // Sample updated frame & orient front-seat rig
+        const fr = sampleFrame(rideU);
+        playerRig.position.copy(fr.pos);
+        backVec.copy(fr.tan).negate();
+        rigMatrix.makeBasis(fr.right, fr.up, backVec);
+        playerRig.quaternion.setFromRotationMatrix(rigMatrix);
+
+        // Compute felt seat G-force: (a - g_world) projected onto rider's up axis
+        curVel.copy(fr.tan).multiplyScalar(currentSpeed);
+        accelVec.subVectors(curVel, prevVel).divideScalar(Math.max(dt, 1e-3));
+        prevVel.copy(curVel);
+        gTotalVec.set(accelVec.x, accelVec.y + 9.81, accelVec.z);
+        const instantG = THREE.MathUtils.clamp(gTotalVec.dot(fr.up) / 9.81, -1.5, 4.8);
+        smoothG += (instantG - smoothG) * Math.min(1, dt * 7.5);
+
+        // Subtle speed FOV & micro rail vibration
+        const speedNorm = THREE.MathUtils.clamp((currentSpeed - 10) / 26, 0, 1);
+        const targetFov = reducedMotion ? 72 : 70 + speedNorm * 12;
+        if (Math.abs(camera.fov - targetFov) > 0.02) {
+          camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5);
+          camera.updateProjectionMatrix();
+        }
+        const vibe = reducedMotion ? 0 : speedNorm * 0.008;
+        eyePivot.position.set(
+          Math.sin(elapsedTotal * 37) * vibe,
+          1.18 + Math.cos(elapsedTotal * 43) * vibe,
+          0.08
+        );
+
+        // Update wind motes streaming past cockpit
+        const mArr = moteGeom.attributes.position.array;
+        const moteStep = currentSpeed * dt * 0.85;
+        for (let i = 0; i < MOTE_COUNT; i++) {
+          let mz = mArr[i * 3 + 2] + moteStep;
+          if (mz > 1.5) mz -= 25.5;
+          mArr[i * 3 + 2] = mz;
+        }
+        moteGeom.attributes.position.needsUpdate = true;
+        moteMat.opacity = reducedMotion ? 0.0 : THREE.MathUtils.lerp(0.08, 0.42, speedNorm);
+
+        // Update phase-locked sister train half a lap ahead
+        const sisterBaseU = uFromRideTime(rideClock + lapDuration * 0.5);
+        for (const sc of sisterCars) {
+          const cu = ((sisterBaseU + sc.arcOffset / trackLength) % 1 + 1) % 1;
+          sampleFrame(cu, sisterFrame);
+          sc.mesh.position.copy(sisterFrame.pos);
+          backVec.copy(sisterFrame.tan).negate();
+          rigMatrix.makeBasis(sisterFrame.right, sisterFrame.up, backVec);
+          sc.mesh.quaternion.setFromRotationMatrix(rigMatrix);
+        }
+
+        // Rotate Ferris wheel while keeping gondolas upright
+        wheelRotor.rotation.z += dt * 0.16;
+        for (const g of gondolas) {
+          g.rotation.z = -wheelRotor.rotation.z;
+        }
+
+        // Pulse neon tunnel arches
+        for (const tr of tunnelRings) {
+          const pulse = 0.68 + 0.32 * Math.sin(elapsedTotal * 5.2 - tr.phase);
+          tr.mesh.material.color.copy(tr.baseColor).multiplyScalar(pulse);
+        }
+
+        // Subtle lagoon shimmer
+        waterMesh.position.y = Math.sin(elapsedTotal * 1.6) * 0.045;
+
+        // Procedural audio modulation
+        if (audioEnabled && audioCtx && windGain && windFilter && rumbleGain) {
+          const now = audioCtx.currentTime;
+          windFilter.frequency.setTargetAtTime(220 + speedNorm * 950, now, 0.05);
+          windGain.gain.setTargetAtTime(0.025 + speedNorm * 0.16, now, 0.05);
+          rumbleOsc.frequency.setTargetAtTime(44 + currentSpeed * 2.3, now, 0.05);
+          rumbleGain.gain.setTargetAtTime(0.015 + speedNorm * 0.045, now, 0.05);
+
+          if (rideU >= LIFT_START && rideU <= LIFT_END) {
+            clickAccum += deltaS;
+            if (clickAccum >= 0.62) {
+              clickAccum %= 0.62;
+              triggerChainClick();
+            }
+          }
+        }
+
+        // HUD telemetry update
+        elSpeed.textContent = String(Math.round(currentSpeed * 3.6));
+        elAlt.textContent = String(Math.max(0, Math.round(fr.pos.y)));
+        elG.textContent = smoothG.toFixed(1);
+        elLap.textContent = String(lapCount);
+        elSection.textContent = sectionAt(rideU);
+      }
+
+      // Smooth drag head-look with gentle auto-recenter after release
+      if (!isDragging) {
+        idleLookTimer += dt;
+        if (idleLookTimer > 1.6) {
+          targetLookYaw *= Math.pow(0.18, dt);
+          targetLookPitch *= Math.pow(0.18, dt);
+        }
+      }
+      curLookYaw += (targetLookYaw - curLookYaw) * Math.min(1, dt * 10);
+      curLookPitch += (targetLookPitch - curLookPitch) * Math.min(1, dt * 10);
+      eyePivot.rotation.set(curLookPitch, curLookYaw, 0, 'YXZ');
+
+      renderer.render(scene, camera);
+    }
+
+    // Place initial pose before starting loop
+    const startFr = sampleFrame(rideU);
+    playerRig.position.copy(startFr.pos);
+    backVec.copy(startFr.tan).negate();
+    rigMatrix.makeBasis(startFr.right, startFr.up, backVec);
+    playerRig.quaternion.setFromRotationMatrix(rigMatrix);
+
+    renderer.setAnimationLoop(animate);
+  </script>
+</body>
+</html>

@@ -32,6 +32,8 @@ const MODEL_RELEASE_DATES = {
   'gpt-5.6-luna': '2026-07-09',
   // https://openai.com/index/introducing-gpt-5-3-codex-spark/
   'gpt-5.3-codex-spark': '2026-02-12',
+  // https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/
+  'gemini-4-carbon': '2026-11-10',
   // https://blog.google/innovation-and-ai/models-and-research/gemini-models/3-8-flash-and-3-8-flash-cyber/
   'gemini-3.8-flash': '2026-09-02',
   // https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-3-7-flash/

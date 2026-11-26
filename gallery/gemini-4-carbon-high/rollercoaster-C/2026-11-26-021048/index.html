@@ -1,0 +1,3585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HELIOS // Archipelago Hypercoaster — Three.js First-Person Ride</title>
+  <style>
+    :root {
+      --bg-deep: #09111e;
+      --panel-bg: rgba(10, 18, 32, 0.72);
+      --panel-border: rgba(255, 212, 148, 0.22);
+      --panel-highlight: rgba(255, 255, 255, 0.08);
+      --text-primary: #f6f4ef;
+      --text-muted: rgba(230, 226, 216, 0.72);
+      --accent-gold: #ffb84d;
+      --accent-coral: #ff5e3a;
+      --accent-cyan: #3bf0e4;
+      --accent-lime: #67f39b;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-right: max(16px, env(safe-area-inset-right));
+      --safe-bottom: max(14px, env(safe-area-inset-bottom));
+      --safe-left: max(16px, env(safe-area-inset-left));
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .ride-stage {
+      position: relative;
+      width: 100dvw;
+      height: 100dvh;
+      overflow: hidden;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 100dvw auto 100dvh;
+    }
+
+    #ride-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle optical vignette that preserves center clarity */
+    .vignette-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at 50% 52%,
+        transparent 58%,
+        rgba(5, 10, 20, 0.34) 100%
+      );
+      transition: opacity 0.4s ease;
+    }
+
+    /* Compact single-row top bar (< 8% viewport height) */
+    .hud-topbar {
+      position: absolute;
+      top: var(--safe-top);
+      left: var(--safe-left);
+      right: var(--safe-right);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .hud-hidden .hud-topbar,
+    .hud-hidden .hud-telemetry {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .hud-hidden .hud-topbar {
+        transform: translateY(-10px);
+      }
+      .hud-hidden .hud-telemetry {
+        transform: translateY(10px);
+      }
+    }
+
+    .brand-cluster {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      min-width: 0;
+    }
+
+    .brand-emblem {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff3c4 15%, var(--accent-gold) 55%, var(--accent-coral) 100%);
+      box-shadow: 0 0 10px var(--accent-gold);
+      flex-shrink: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .brand-emblem {
+        animation: pulseGlow 2.4s ease-in-out infinite;
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.18); opacity: 1; }
+    }
+
+    .brand-title {
+      font-size: clamp(0.75rem, 0.68rem + 0.28vw, 0.95rem);
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .brand-sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 255, 255, 0.18);
+      flex-shrink: 0;
+    }
+
+    .sector-badge {
+      font-size: clamp(0.7rem, 0.64rem + 0.24vw, 0.88rem);
+      font-weight: 600;
+      color: var(--accent-gold);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Act timeline pills */
+    .act-nav {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .act-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: clamp(0.68rem, 0.62rem + 0.2vw, 0.82rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      min-height: 30px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .act-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .act-btn.is-active {
+      color: #0b1220;
+      background: linear-gradient(135deg, #ffd27d, var(--accent-gold));
+      box-shadow: 0 2px 10px rgba(255, 184, 77, 0.35);
+    }
+
+    .act-btn:focus-visible,
+    .ctrl-btn:focus-visible {
+      outline: 2px solid var(--accent-cyan);
+      outline-offset: 2px;
+    }
+
+    /* Controls cluster */
+    .controls-cluster {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: clamp(0.7rem, 0.65rem + 0.2vw, 0.84rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 6px 12px;
+      min-height: 36px;
+      min-width: 36px;
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(24, 38, 64, 0.88);
+      border-color: rgba(255, 212, 148, 0.48);
+    }
+
+    .ctrl-btn[aria-pressed="true"] {
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      background: rgba(14, 42, 56, 0.84);
+    }
+
+    /* Bottom-left diegetic telemetry cluster */
+    .hud-telemetry {
+      position: absolute;
+      bottom: var(--safe-bottom);
+      left: var(--safe-left);
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .telemetry-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .speed-dial {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+
+    .speed-dial svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-215deg);
+    }
+
+    .dial-track {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.12);
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-dasharray: 126 180;
+    }
+
+    .dial-fill {
+      fill: none;
+      stroke: url(#speedGrad);
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-dasharray: 0 180;
+      transition: stroke-dasharray 0.08s linear;
+    }
+
+    .dial-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-top: 2px;
+    }
+
+    .speed-num {
+      font-size: clamp(0.95rem, 0.86rem + 0.35vw, 1.2rem);
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      min-width: 3ch;
+      text-align: center;
+    }
+
+    .speed-unit {
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(62px, auto));
+      gap: 12px;
+      align-items: center;
+    }
+
+    .metric-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-size: 0.63rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .metric-val {
+      font-size: clamp(0.86rem, 0.78rem + 0.28vw, 1.08rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      min-width: 5.5ch;
+    }
+
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      background: rgba(255, 184, 77, 0.16);
+      color: var(--accent-gold);
+      border: 1px solid rgba(255, 184, 77, 0.36);
+      min-width: 92px;
+      text-align: center;
+    }
+
+    .state-pill[data-tone="boost"] {
+      background: rgba(59, 240, 228, 0.16);
+      color: var(--accent-cyan);
+      border-color: rgba(59, 240, 228, 0.44);
+    }
+
+    .state-pill[data-tone="highg"] {
+      background: rgba(255, 94, 58, 0.18);
+      color: #ff8b70;
+      border-color: rgba(255, 94, 58, 0.45);
+    }
+
+    .state-pill[data-tone="air"] {
+      background: rgba(103, 243, 155, 0.16);
+      color: var(--accent-lime);
+      border-color: rgba(103, 243, 155, 0.42);
+    }
+
+    /* Progress hairline along bottom of telemetry */
+    .loop-progress-wrap {
+      margin-top: 6px;
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .loop-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-gold), var(--accent-coral), var(--accent-cyan));
+      transform-origin: left center;
+    }
+
+    /* Native Top-Layer Popover for Shortcuts & Info */
+    #ride-help {
+      margin: auto;
+      width: min(420px, calc(100dvw - 32px));
+      padding: 20px 22px;
+      border-radius: 18px;
+      border: 1px solid var(--panel-border);
+      background: rgba(9, 16, 30, 0.92);
+      color: var(--text-primary);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    #ride-help::backdrop {
+      background: rgba(3, 7, 15, 0.45);
+      backdrop-filter: blur(3px);
+    }
+
+    [popover]:is(:popover-open, .\:popover-open) {
+      display: block;
+    }
+
+    @supports not selector(:popover-open) {
+      [popover]:not(.\:popover-open) {
+        display: none;
+      }
+    }
+
+    .help-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .help-title {
+      font-size: clamp(0.95rem, 0.88rem + 0.3vw, 1.15rem);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--accent-gold);
+    }
+
+    .help-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: clamp(0.8rem, 0.75rem + 0.2vw, 0.92rem);
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .help-list kbd {
+      display: inline-block;
+      min-width: 24px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-primary);
+      font-family: ui-monospace, monospace;
+      font-size: 0.76rem;
+      text-align: center;
+      margin-right: 6px;
+    }
+
+    /* Subtle HUD restore pill when HUD is hidden */
+    .hud-restore {
+      position: absolute;
+      top: var(--safe-top);
+      right: var(--safe-right);
+      z-index: 12;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-hidden .hud-restore {
+      opacity: 0.72;
+      pointer-events: auto;
+    }
+
+    .hud-hidden .hud-restore:hover {
+      opacity: 1;
+    }
+
+    @media (max-width: 900px) {
+      .act-nav {
+        display: none;
+      }
+      .brand-sep,
+      .brand-title {
+        display: none;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(56px, auto));
+      }
+      .metric-col.hide-sm {
+        display: none;
+      }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main class="ride-stage" id="ride-stage" aria-label="Helios Archipelago First-Person Rollercoaster">
+    <canvas id="ride-canvas"></canvas>
+    <div class="vignette-layer" aria-hidden="true"></div>
+
+    <header class="hud-topbar">
+      <div class="brand-cluster">
+        <span class="brand-emblem" aria-hidden="true"></span>
+        <span class="brand-title">Helios // Hypercoaster</span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <span class="sector-badge" id="sector-label">01 · Solaris Lift</span>
+      </div>
+
+      <nav class="act-nav" aria-label="Jump to Coaster Sector">
+        <button type="button" class="act-btn is-active" data-seek="0.012">01 Lift</button>
+        <button type="button" class="act-btn" data-seek="0.202">02 Plunge</button>
+        <button type="button" class="act-btn" data-seek="0.545">03 Loop</button>
+        <button type="button" class="act-btn" data-seek="0.762">04 Cavern</button>
+        <button type="button" class="act-btn" data-seek="0.892">05 Helix</button>
+      </nav>
+
+      <div class="controls-cluster">
+        <!-- Label switches between Pause and Play; intentionally omits aria-pressed per WCAG 2.2.2 guidance -->
+        <button type="button" class="ctrl-btn" id="btn-play" title="Pause or Resume Ride (Space)">Pause</button>
+        <button type="button" class="ctrl-btn" id="btn-cam" title="Switch Camera View (C)">POV · Cockpit</button>
+        <button type="button" class="ctrl-btn" id="btn-comfort" aria-pressed="false" title="Toggle Reduced Motion Comfort Mode (V)">Comfort</button>
+        <button type="button" class="ctrl-btn" id="btn-audio" aria-pressed="false" title="Toggle Procedural Ride Audio (M)">Audio Off</button>
+        <button type="button" class="ctrl-btn" id="btn-hud" title="Hide HUD Overlay (H)">HUD</button>
+        <button type="button" class="ctrl-btn" popovertarget="ride-help" aria-label="Ride Controls and Info">?</button>
+      </div>
+    </header>
+
+    <div class="hud-restore">
+      <button type="button" class="ctrl-btn" id="btn-hud-restore" title="Show HUD Overlay (H)">Show HUD</button>
+    </div>
+
+    <section class="hud-telemetry" aria-label="Live Ride Telemetry">
+      <div class="telemetry-card">
+        <div class="speed-dial" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="speedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffd27d" />
+                <stop offset="55%" stop-color="#ff5e3a" />
+                <stop offset="100%" stop-color="#3bf0e4" />
+              </linearGradient>
+            </defs>
+            <circle class="dial-track" cx="32" cy="32" r="26" />
+            <circle class="dial-fill" id="dial-fill" cx="32" cy="32" r="26" />
+          </svg>
+          <div class="dial-center">
+            <span class="speed-num" id="val-speed">68</span>
+            <span class="speed-unit">km/h</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="metrics-grid">
+            <div class="metric-col">
+              <span class="metric-label">Altitude</span>
+              <span class="metric-val" id="val-alt">14 m</span>
+            </div>
+            <div class="metric-col">
+              <span class="metric-label">Vertical G</span>
+              <span class="metric-val" id="val-g">+1.0 G</span>
+            </div>
+            <div class="metric-col hide-sm">
+              <span class="metric-label">State</span>
+              <span class="state-pill" id="val-state" data-tone="normal">Cable Lift</span>
+            </div>
+          </div>
+          <div class="loop-progress-wrap" aria-hidden="true">
+            <div class="loop-progress-bar" id="loop-bar"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="ride-help" popover="auto" role="dialog" aria-labelledby="help-heading">
+      <div class="help-header">
+        <h2 class="help-title" id="help-heading">Helios Archipelago Hypercoaster</h2>
+        <button type="button" class="ctrl-btn" popovertarget="ride-help" popovertargetaction="hide">Close</button>
+      </div>
+      <ul class="help-list">
+        <li><kbd>Space</kbd> Pause or resume continuous playback</li>
+        <li><kbd>1</kbd>–<kbd>5</kbd> Jump directly to Lift, Abyssal Plunge, Solar Loop, Crystal Cavern, or Harbor Helix</li>
+        <li><kbd>C</kbd> Cycle camera: Front-Row Cockpit POV, Clean Nose POV, or Aerial Chase Cam</li>
+        <li><kbd>Drag</kbd> Subtle head-look around the rider's forward sightline (auto-centers smoothly)</li>
+        <li><kbd>V</kbd> Comfort mode (dampens dynamic FOV surge, banking whip, and rail micro-vibration)</li>
+        <li><kbd>M</kbd> Toggle synthesized Web Audio wind, steel rail resonance, chain lift, and LSM launch</li>
+        <li><kbd>H</kbd> Toggle clean cinema mode</li>
+      </ul>
+    </div>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // Conditional popover polyfill for older browsers (Baseline fallback)
+    if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+      import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
+    }
+
+    // =========================================================================
+    // 1. MATH & PROCEDURAL TEXTURE UTILITIES
+    // =========================================================================
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const wrap01 = (u) => ((u % 1) + 1) % 1;
+
+    // Deterministic fast 2D value noise + FBM for terrain & textures
+    function hash2(ix, iz) {
+      let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);
+      n = (n ^ (n >>> 13)) * 1274126177;
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+    }
+
+    function noise2D(x, z) {
+      const ix = Math.floor(x);
+      const iz = Math.floor(z);
+      const fx = x - ix;
+      const fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uz = fz * fz * (3 - 2 * fz);
+      const a = hash2(ix, iz);
+      const b = hash2(ix + 1, iz);
+      const c = hash2(ix, iz + 1);
+      const d = hash2(ix + 1, iz + 1);
+      return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+    }
+
+    function fbm2D(x, z, octaves = 4) {
+      let sum = 0;
+      let amp = 0.5;
+      let freq = 1;
+      for (let i = 0; i < octaves; i++) {
+        sum += amp * (noise2D(x * freq, z * freq) * 2 - 1);
+        freq *= 2.03;
+        amp *= 0.5;
+      }
+      return sum;
+    }
+
+    function makeCanvasTexture(w, h, drawFn, isSRGB = true, repeatX = 1, repeatY = 1) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // =========================================================================
+    // 2. RENDERER, SCENE, ENVIRONMENT & IMAGE PIPELINE
+    // =========================================================================
+    const stageEl = document.getElementById('ride-stage');
+    const canvas = document.getElementById('ride-canvas');
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    renderer.setSize(stageEl.clientWidth, stageEl.clientHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.info.autoReset = false;
+
+    const scene = new THREE.Scene();
+    const FOG_COAST_COLOR = new THREE.Color(0xd99b72);
+    const FOG_CAVERN_COLOR = new THREE.Color(0x091c2b);
+    scene.fog = new THREE.FogExp2(FOG_COAST_COLOR.clone(), 0.00145);
+
+    const camera = new THREE.PerspectiveCamera(
+      70,
+      stageEl.clientWidth / Math.max(1, stageEl.clientHeight),
+      0.22,
+      1800
+    );
+
+    // Build procedural sunset sky PMREM environment so steel rails, brass rings & clearcoat reflect sky/sea
+    const SUN_DIR = new THREE.Vector3(-0.58, 0.29, -0.76).normalize();
+    {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const envGeo = new THREE.SphereGeometry(40, 32, 20);
+      const envMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        uniforms: { uSunDir: { value: SUN_DIR } },
+        vertexShader: `
+          varying vec3 vWorld;
+          void main() {
+            vWorld = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vWorld;
+          uniform vec3 uSunDir;
+          void main() {
+            float y = vWorld.y;
+            vec3 zenith = vec3(0.09, 0.22, 0.48);
+            vec3 horizon = vec3(0.96, 0.56, 0.30);
+            vec3 seaBounce = vec3(0.05, 0.19, 0.28);
+            vec3 col = y >= 0.0
+              ? mix(horizon, zenith, pow(clamp(y, 0.0, 1.0), 0.55))
+              : mix(horizon * 0.65, seaBounce, pow(clamp(-y, 0.0, 1.0), 0.45));
+            float sunAmt = max(dot(vWorld, uSunDir), 0.0);
+            col += vec3(1.0, 0.72, 0.38) * pow(sunAmt, 18.0) * 1.6;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      envScene.add(new THREE.Mesh(envGeo, envMat));
+      const envRT = pmrem.fromScene(envScene, 0.03);
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.68;
+      envGeo.dispose();
+      envMat.dispose();
+      pmrem.dispose();
+    }
+
+    // Lighting stack: Key (warm low sunset directional), Fill (sky/sea hemisphere), Cavern fill
+    const hemiLight = new THREE.HemisphereLight(0x9ec6ff, 0x28434f, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffb978, 2.85);
+    sunLight.position.copy(SUN_DIR).multiplyScalar(360);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+    sunLight.shadow.camera.near = 60;
+    sunLight.shadow.camera.far = 760;
+    const shadowExtent = 275;
+    sunLight.shadow.camera.left = -shadowExtent;
+    sunLight.shadow.camera.right = shadowExtent;
+    sunLight.shadow.camera.top = shadowExtent;
+    sunLight.shadow.camera.bottom = -shadowExtent;
+    sunLight.shadow.bias = -0.0006;
+    sunLight.shadow.radius = 2.2;
+    scene.add(sunLight);
+
+    // Post-processing composer: HDR Render -> Selective Emissive Bloom -> OutputPass (ToneMap + sRGB)
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(stageEl.clientWidth, stageEl.clientHeight),
+      0.21, // crisp halation without blowing out portals or cockpit highlights
+      0.38,
+      0.94  // strict HDR threshold so only true light cores bloom
+    );
+    const outputPass = new OutputPass();
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+
+    // =========================================================================
+    // 3. SHARED MATERIAL KIT (Named Technical-Art Roles)
+    // =========================================================================
+    const brushedSteelTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#dde3ea';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 2) {
+        const v = 212 + Math.floor(hash2(y, 11) * 28);
+        ctx.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
+        ctx.fillRect(0, y, w, 1);
+      }
+      ctx.fillStyle = 'rgba(40,55,75,0.16)';
+      ctx.fillRect(0, 0, w, 5);
+    }, true, 1, 48);
+
+    const spineCoatTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#df4826';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#c23819';
+      for (let y = 0; y < h; y += 32) {
+        ctx.fillRect(0, y, w, 3);
+      }
+      ctx.fillStyle = 'rgba(255,210,165,0.14)';
+      ctx.fillRect(28, 0, 12, h);
+    }, true, 1, 60);
+
+    const brassTrimTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#e3ad52');
+      g.addColorStop(0.5, '#f6cf7e');
+      g.addColorStop(1, '#b9812c');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(70,42,10,0.28)';
+      ctx.lineWidth = 2;
+      for (let x = 16; x < w; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+    }, true, 4, 2);
+
+    const carbonWeaveTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#18202c';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 8) {
+        for (let x = 0; x < w; x += 8) {
+          const even = ((x + y) / 8) % 2 === 0;
+          ctx.fillStyle = even ? '#253142' : '#131a24';
+          ctx.fillRect(x, y, 7, 7);
+        }
+      }
+    }, true, 6, 6);
+
+    const rockBumpTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      const img = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const n = fbm2D(x * 0.055, y * 0.055, 4) * 0.5 + 0.5;
+          const strata = Math.sin(y * 0.24 + n * 4.0) * 0.5 + 0.5;
+          const v = Math.floor(clamp((n * 0.65 + strata * 0.35) * 255, 0, 255));
+          const idx = (y * w + x) * 4;
+          img.data[idx] = v;
+          img.data[idx + 1] = v;
+          img.data[idx + 2] = v;
+          img.data[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }, false, 18, 18);
+
+    const MATERIALS = {
+      railSteel: new THREE.MeshStandardMaterial({
+        map: brushedSteelTex,
+        metalness: 0.84,
+        roughness: 0.22
+      }),
+      spineCoral: new THREE.MeshStandardMaterial({
+        map: spineCoatTex,
+        metalness: 0.36,
+        roughness: 0.42
+      }),
+      crosstieDark: new THREE.MeshStandardMaterial({
+        color: 0x263244,
+        metalness: 0.62,
+        roughness: 0.38
+      }),
+      supportColumn: new THREE.MeshStandardMaterial({
+        color: 0x334156,
+        metalness: 0.48,
+        roughness: 0.48
+      }),
+      concretePier: new THREE.MeshStandardMaterial({
+        color: 0x8d8980,
+        bumpMap: rockBumpTex,
+        bumpScale: 0.15,
+        metalness: 0.05,
+        roughness: 0.88
+      }),
+      brassMonument: new THREE.MeshStandardMaterial({
+        map: brassTrimTex,
+        metalness: 0.82,
+        roughness: 0.25
+      }),
+      stationIvory: new THREE.MeshStandardMaterial({
+        color: 0xf1ece1,
+        metalness: 0.18,
+        roughness: 0.44
+      }),
+      timberDeck: new THREE.MeshStandardMaterial({
+        color: 0x7c5338,
+        metalness: 0.06,
+        roughness: 0.78
+      }),
+      canopyGlass: new THREE.MeshPhysicalMaterial({
+        color: 0x9fe3ff,
+        transparent: true,
+        opacity: 0.36,
+        roughness: 0.12,
+        metalness: 0.08,
+        clearcoat: 1.0
+      }),
+      cockpitShell: new THREE.MeshPhysicalMaterial({
+        map: carbonWeaveTex,
+        color: 0x202b3d,
+        metalness: 0.55,
+        roughness: 0.28,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.16
+      }),
+      cockpitFairing: new THREE.MeshPhysicalMaterial({
+        color: 0xf4efe6,
+        metalness: 0.22,
+        roughness: 0.24,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.12
+      }),
+      cockpitVisor: new THREE.MeshPhysicalMaterial({
+        color: 0x8eeeff,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.08,
+        metalness: 0.1,
+        clearcoat: 1.0
+      }),
+      emissiveGold: new THREE.MeshStandardMaterial({
+        color: 0xffd27d,
+        emissive: new THREE.Color(0xffa938),
+        emissiveIntensity: 1.55,
+        roughness: 0.25
+      }),
+      emissiveCyan: new THREE.MeshStandardMaterial({
+        color: 0x7ef9f5,
+        emissive: new THREE.Color(0x18d4cc),
+        emissiveIntensity: 1.45,
+        roughness: 0.25
+      }),
+      emissiveCoral: new THREE.MeshStandardMaterial({
+        color: 0xff8566,
+        emissive: new THREE.Color(0xff471a),
+        emissiveIntensity: 1.45,
+        roughness: 0.28
+      }),
+      crystalTeal: new THREE.MeshStandardMaterial({
+        color: 0x4bf5e8,
+        emissive: new THREE.Color(0x0ea5b5),
+        emissiveIntensity: 1.15,
+        metalness: 0.22,
+        roughness: 0.2
+      }),
+      crystalViolet: new THREE.MeshStandardMaterial({
+        color: 0xc084fc,
+        emissive: new THREE.Color(0x6b21a8),
+        emissiveIntensity: 1.1,
+        metalness: 0.22,
+        roughness: 0.22
+      })
+    };
+
+    // =========================================================================
+    // 4. CLOSED-LOOP COASTER TRACK SPLINE, BISHOP FRAME & STENGEL PHYSICS
+    // =========================================================================
+    function buildTrackControlPoints() {
+      const raw = [];
+      // Act I: Helios Station & High-Speed Cable Lift (heading +X at z=160, y=14)
+      raw.push(
+        [-64, 14.0, 160],
+        [-34, 14.0, 160],
+        [-4, 14.0, 160],
+        [24, 14.0, 160],
+        [52, 19.5, 158.5],
+        [88, 43.0, 153.5],
+        [128, 70.0, 146.5],
+        [168, 96.5, 138.5],
+        [198, 112.0, 129.0],
+        // Apex Crown curving toward -Z over the archipelago bay
+        [222, 115.0, 112.0],
+        [234, 107.5, 86.0],
+        // Act II: Abyssal Plunge & Hydro-Mist Ocean Trench
+        [238, 76.0, 50.0],
+        [232, 33.0, 12.0],
+        [218, 6.2, -26.0],
+        [198, 5.4, -64.0],
+        // Sea-Stack Overbanked Turn, Arched Viaduct Dive & Lighthouse S-Curve
+        [168, 26.5, -104.0],
+        [138, 22.0, -132.0],
+        [110, 8.8, -148.0],
+        [76, 28.5, -166.0],
+        [36, 21.5, -156.0],
+        [-2, 10.2, -138.0],
+        [-34, 7.8, -131.5],
+        [-64, 7.8, -131.0]
+      );
+
+      // Act III: Analytical Teardrop Clothoid Vertical Loop around Helios Gyro-Monument
+      // Enters at (-92, 7.8, -131) heading -X, inverts at y=64.8, exits at (-92, 7.8, -113) heading -X
+      for (let k = 0; k <= 16; k++) {
+        const f = k / 16;
+        const th = -Math.PI / 2 + f * Math.PI * 2;
+        const rx = 24.0 - 5.5 * Math.sin(th);
+        const x = -92.0 - rx * Math.cos(th);
+        const y = 36.3 + 28.5 * Math.sin(th);
+        const s = f * f * (3 - 2 * f);
+        const z = -131.0 + 18.0 * s;
+        raw.push([x, y, z]);
+      }
+
+      // Zero-G Airtime Camelback Hill into Western Volcanic Headland
+      raw.push(
+        [-122, 8.2, -112.0],
+        [-152, 22.5, -102.0],
+        [-182, 46.5, -84.0],
+        [-208, 24.0, -56.0],
+        [-224, 11.5, -22.0],
+        // Act IV: Bioluminescent Crystal Cavern & LSM Magnetic Launch Tunnel
+        [-232, 6.8, 16.0],
+        [-230, 6.2, 56.0],
+        [-220, 9.8, 94.0],
+        [-202, 19.5, 128.0],
+        [-182, 30.5, 156.0],
+        // Act V: 270° Harbor Boardwalk Helix & Eddy-Current Brake Run
+        [-164, 34.5, 190.0],
+        [-142, 31.0, 218.0],
+        [-116, 22.5, 214.0],
+        [-101, 16.2, 182.0],
+        [-86, 14.2, 163.0]
+      );
+
+      return raw.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    }
+
+    const controlPoints = buildTrackControlPoints();
+    const trackCurve = new THREE.CatmullRomCurve3(controlPoints, true, 'centripetal', 0.35);
+    const TRACK_SAMPLES = 2400;
+    const totalTrackLength = trackCurve.getLength();
+    const ds = totalTrackLength / TRACK_SAMPLES;
+
+    // Uniform arc-length samples (0 .. TRACK_SAMPLES-1, closed periodic)
+    const spacedPts = trackCurve.getSpacedPoints(TRACK_SAMPLES);
+    spacedPts.pop(); // remove duplicate endpoint so index wraps cleanly modulo TRACK_SAMPLES
+
+    // Smooth positions lightly (2 passes) to guarantee C2 curvature continuity across spline joins
+    let trackP = spacedPts.map((p) => p.clone());
+    for (let pass = 0; pass < 2; pass++) {
+      const next = trackP.map((p, i) => {
+        const prevP = trackP[(i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES];
+        const nextP = trackP[(i + 1) % TRACK_SAMPLES];
+        return new THREE.Vector3(
+          prevP.x * 0.2 + p.x * 0.6 + nextP.x * 0.2,
+          prevP.y * 0.2 + p.y * 0.6 + nextP.y * 0.2,
+          prevP.z * 0.2 + p.z * 0.6 + nextP.z * 0.2
+        );
+      });
+      trackP = next;
+    }
+
+    // Compute smooth tangents T and curvature vectors kappa = dT/ds
+    let trackT = trackP.map((p, i) => {
+      const prevP = trackP[(i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES];
+      const nextP = trackP[(i + 1) % TRACK_SAMPLES];
+      return nextP.clone().sub(prevP).normalize();
+    });
+    for (let pass = 0; pass < 3; pass++) {
+      trackT = trackT.map((t, i) => {
+        const tp = trackT[(i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES];
+        const tn = trackT[(i + 1) % TRACK_SAMPLES];
+        return tp.clone().multiplyScalar(0.25).addScaledVector(t, 0.5).addScaledVector(tn, 0.25).normalize();
+      });
+    }
+
+    const trackKappa = trackT.map((t, i) => {
+      const tp = trackT[(i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES];
+      const tn = trackT[(i + 1) % TRACK_SAMPLES];
+      return tn.clone().sub(tp).multiplyScalar(1 / (2 * ds));
+    });
+
+    // Identify exact sample range containing the vertical loop (centered near x=-92, y>35 inverted apex)
+    let loopApexIdx = 0;
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      const p = trackP[i];
+      if (p.z < -105 && p.x < -60 && p.x > -125 && p.y > 55 && trackT[i].x > 0.5) {
+        if (p.y > trackP[loopApexIdx].y || loopApexIdx === 0) loopApexIdx = i;
+      }
+    }
+    const loopWinHalf = Math.round(145 / ds); // ~145m either side of loop apex sits on flat entry/exit
+    const loopStartIdx = loopApexIdx - loopWinHalf;
+    const loopEndIdx = loopApexIdx + loopWinHalf;
+
+    // Base unbanked up-vector U_base:
+    // Exact horizon-level Up outside the vertical loop, and holonomy-corrected Bishop parallel transport through the vertical loop
+    const WORLD_UP = new THREE.Vector3(0, 1, 0);
+    const levelUpAt = (i) => {
+      const t = trackT[i];
+      return WORLD_UP.clone().addScaledVector(t, -t.y).normalize();
+    };
+
+    const trackUBase = new Array(TRACK_SAMPLES);
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      trackUBase[i] = levelUpAt(i);
+    }
+
+    // Parallel-transport across [loopStartIdx .. loopEndIdx]
+    {
+      const qStep = new THREE.Quaternion();
+      const transported = [levelUpAt(loopStartIdx)];
+      for (let i = loopStartIdx + 1; i <= loopEndIdx; i++) {
+        const prevT = trackT[i - 1];
+        const curT = trackT[i];
+        qStep.setFromUnitVectors(prevT, curT);
+        const u = transported[transported.length - 1].clone().applyQuaternion(qStep);
+        u.addScaledVector(curT, -u.dot(curT)).normalize();
+        transported.push(u);
+      }
+      // Measure residual twist angle delta against exact levelUpAt(loopEndIdx)
+      const uEndTransport = transported[transported.length - 1];
+      const uEndTarget = levelUpAt(loopEndIdx);
+      const tEnd = trackT[loopEndIdx];
+      const rEnd = new THREE.Vector3().crossVectors(tEnd, uEndTransport).normalize();
+      const deltaTwist = Math.atan2(uEndTarget.dot(rEnd), uEndTarget.dot(uEndTransport));
+
+      const qTwist = new THREE.Quaternion();
+      for (let k = 0; k < transported.length; k++) {
+        const idx = loopStartIdx + k;
+        const frac = smoothstep(0, 1, k / (transported.length - 1));
+        qTwist.setFromAxisAngle(trackT[idx], deltaTwist * frac);
+        trackUBase[idx] = transported[k].clone().applyQuaternion(qTwist).normalize();
+      }
+    }
+
+    // Locate key functional zones in normalized track coordinate u in [0, 1)
+    // Station exit ~ x=24, Lift crest ~ y=115, Cavern ~ x<-185 & z in [-12, 152], Brake run ~ z>158 & x in [-86, -10]
+    let liftCrestIdx = 0;
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      if (trackP[i].y > trackP[liftCrestIdx].y) liftCrestIdx = i;
+    }
+    const U_LIFT_END = (liftCrestIdx - 14) / TRACK_SAMPLES;
+
+    // Pre-solve steady-state physical speed profile v_ref[i] over 2 laps for Stengel zero-lateral-G banking
+    const trackZone = new Array(TRACK_SAMPLES); // 'station' | 'lift' | 'coast' | 'lsm' | 'brake'
+    const isCavernSample = new Float32Array(TRACK_SAMPLES);
+
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      const p = trackP[i];
+      const t = trackT[i];
+      const u = i / TRACK_SAMPLES;
+
+      // Cavern envelope along western volcanic mountain (x < -176, z in [-14, 150])
+      if (p.x < -174 && p.z > -18 && p.z < 154) {
+        const inFade = smoothstep(-18, 4, p.z);
+        const outFade = 1 - smoothstep(132, 154, p.z);
+        isCavernSample[i] = inFade * outFade;
+      } else {
+        isCavernSample[i] = 0;
+      }
+
+      if (u < 0.024) {
+        trackZone[i] = 'station';
+      } else if (u < U_LIFT_END) {
+        trackZone[i] = 'lift';
+      } else if (p.x < -184 && p.z > 48 && p.z < 145 && t.z > 0.2) {
+        trackZone[i] = 'lsm';
+      } else if (u > 0.968) {
+        trackZone[i] = 'brake';
+      } else {
+        trackZone[i] = 'coast';
+      }
+    }
+
+    function stepCoasterVelocity(v, idx, dtStep) {
+      const zone = trackZone[idx];
+      const slope = trackT[idx].y;
+      if (zone === 'station') {
+        return lerp(v, 14.5, clamp(dtStep * 3.2, 0, 1));
+      }
+      if (zone === 'lift') {
+        // High-speed Intamin cable lift (19 m/s ~ 68 km/h) easing gently near crest for hangtime
+        const u = idx / TRACK_SAMPLES;
+        const crestEase = smoothstep(U_LIFT_END - 0.028, U_LIFT_END, u);
+        const target = lerp(19.2, 11.2, crestEase);
+        return lerp(v, target, clamp(dtStep * 4.0, 0, 1));
+      }
+      if (zone === 'lsm') {
+        // Linear Synchronous Motor magnetic launch boost in crystal tunnel
+        const accel = 15.5 - 9.81 * slope - 0.00055 * v * v;
+        return clamp(v + accel * dtStep, 12.0, 39.5);
+      }
+      if (zone === 'brake') {
+        // Smooth eddy-current magnetic brake run matching station speed
+        return lerp(v, 14.5, clamp(dtStep * 2.4, 0, 1));
+      }
+      // Free gravity coast with realistic aerodynamic drag & rolling resistance
+      const accel = -9.81 * slope - 0.00048 * v * v - 0.065;
+      return clamp(v + accel * dtStep, 9.8, 44.5);
+    }
+
+    const refSpeed = new Float32Array(TRACK_SAMPLES);
+    {
+      let v = 14.5;
+      for (let lap = 0; lap < 2; lap++) {
+        for (let i = 0; i < TRACK_SAMPLES; i++) {
+          const dtStep = ds / Math.max(4.0, v);
+          v = stepCoasterVelocity(v, i, dtStep);
+          refSpeed[i] = v;
+        }
+      }
+    }
+
+    // Compute Stengel physical lateral banking angle around T, attenuated on station/lift/loop/brake
+    let rawBank = new Float32Array(TRACK_SAMPLES);
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      const t = trackT[i];
+      const uBase = trackUBase[i];
+      const rBase = new THREE.Vector3().crossVectors(t, uBase).normalize();
+      const kap = trackKappa[i];
+      const kLat = kap.dot(rBase);
+      const kVert = kap.dot(uBase);
+      const v = refSpeed[i];
+      const normalAccel = Math.max(4.5, 9.81 * uBase.y + v * v * kVert);
+      let bankAngle = Math.atan2(v * v * kLat * 1.08, normalAccel);
+      bankAngle = clamp(bankAngle, -1.12, 1.12); // max +-64 deg overbank
+
+      // Keep station, lift climb, vertical loop core, and final brake run crisp and unbanked
+      const u = i / TRACK_SAMPLES;
+      let mask = 1.0;
+      if (u < U_LIFT_END - 0.01) mask = 0.0;
+      else if (u < U_LIFT_END + 0.015) mask = smoothstep(U_LIFT_END - 0.01, U_LIFT_END + 0.015, u);
+      if (u > 0.935) mask *= 1.0 - smoothstep(0.935, 0.96, u);
+      if (i > loopStartIdx + 20 && i < loopEndIdx - 20) {
+        const dCenter = Math.abs(i - loopApexIdx) / (loopWinHalf - 20);
+        mask *= smoothstep(0.62, 1.0, dCenter);
+      }
+      rawBank[i] = bankAngle * mask;
+    }
+
+    // Smooth bank angle circularly (40 passes) for silky roll rate without whip
+    for (let pass = 0; pass < 40; pass++) {
+      const next = new Float32Array(TRACK_SAMPLES);
+      for (let i = 0; i < TRACK_SAMPLES; i++) {
+        const bp = rawBank[(i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES];
+        const bc = rawBank[i];
+        const bn = rawBank[(i + 1) % TRACK_SAMPLES];
+        next[i] = bp * 0.25 + bc * 0.5 + bn * 0.25;
+      }
+      rawBank = next;
+    }
+
+    // Finalize right-handed track orthonormal frames (T, U, R) + Heartline path!
+    // Rotating around rider heartline (+1.05m above rail plane) eliminates head-snap during fast rolls
+    const HEARTLINE_OFFSET = 1.05;
+    const trackU = new Array(TRACK_SAMPLES);
+    const trackR = new Array(TRACK_SAMPLES);
+    const heartlineP = new Array(TRACK_SAMPLES);
+    const railCenterP = new Array(TRACK_SAMPLES);
+
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      const t = trackT[i];
+      const uB = trackUBase[i];
+      const rB = new THREE.Vector3().crossVectors(t, uB).normalize();
+      const b = rawBank[i];
+      const cb = Math.cos(b);
+      const sb = Math.sin(b);
+
+      // Bank inward: when turning right (b > 0), Up tilts toward +R_base
+      const u = uB.clone().multiplyScalar(cb).addScaledVector(rB, sb).normalize();
+      const r = new THREE.Vector3().crossVectors(t, u).normalize();
+
+      trackU[i] = u;
+      trackR[i] = r;
+      // Treat smoothed spline trackP[i] as the rail midpoint; rider heartline sits +1.05m along U
+      railCenterP[i] = trackP[i].clone();
+      heartlineP[i] = trackP[i].clone().addScaledVector(u, HEARTLINE_OFFSET);
+    }
+
+    // Fast continuous frame sampler for any normalized u in [0, 1)
+    const _tmpFrame = {
+      pos: new THREE.Vector3(),
+      heartPos: new THREE.Vector3(),
+      T: new THREE.Vector3(),
+      U: new THREE.Vector3(),
+      R: new THREE.Vector3(),
+      kappa: new THREE.Vector3(),
+      bank: 0,
+      cavern: 0,
+      idx: 0
+    };
+
+    function sampleTrack(u, out = _tmpFrame) {
+      const uw = wrap01(u);
+      const fIdx = uw * TRACK_SAMPLES;
+      const i0 = Math.floor(fIdx) % TRACK_SAMPLES;
+      const i1 = (i0 + 1) % TRACK_SAMPLES;
+      const a = fIdx - Math.floor(fIdx);
+
+      out.pos.lerpVectors(railCenterP[i0], railCenterP[i1], a);
+      out.heartPos.lerpVectors(heartlineP[i0], heartlineP[i1], a);
+      out.T.lerpVectors(trackT[i0], trackT[i1], a).normalize();
+      out.U.lerpVectors(trackU[i0], trackU[i1], a);
+      out.U.addScaledVector(out.T, -out.U.dot(out.T)).normalize();
+      out.R.crossVectors(out.T, out.U).normalize();
+      out.kappa.lerpVectors(trackKappa[i0], trackKappa[i1], a);
+      out.bank = lerp(rawBank[i0], rawBank[i1], a);
+      out.cavern = lerp(isCavernSample[i0], isCavernSample[i1], a);
+      out.idx = i0;
+      return out;
+    }
+
+    // =========================================================================
+    // 5. SPATIAL TRACK CORRIDOR INDEX & GUARANTEED-CLEARANCE ISLAND TERRAIN
+    // =========================================================================
+    // Build spatial hash in XZ (cell size 12m) of non-inverted / lower track points so terrain NEVER clips rails
+    const CELL_SIZE = 12;
+    const trackGrid = new Map();
+    for (let i = 0; i < TRACK_SAMPLES; i += 2) {
+      const p = railCenterP[i];
+      const cx = Math.floor(p.x / CELL_SIZE);
+      const cz = Math.floor(p.z / CELL_SIZE);
+      const key = `${cx},${cz}`;
+      if (!trackGrid.has(key)) trackGrid.set(key, []);
+      trackGrid.get(key).push(i);
+    }
+
+    function nearestTrackClearance(x, z) {
+      const cx = Math.floor(x / CELL_SIZE);
+      const cz = Math.floor(z / CELL_SIZE);
+      let minDistSq = Infinity;
+      let lowestRailY = Infinity;
+      let nearestIdx = -1;
+
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+          const bucket = trackGrid.get(`${cx + dx},${cz + dz}`);
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const idx = bucket[k];
+            const p = railCenterP[idx];
+            const dSq = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+            if (dSq < minDistSq) {
+              minDistSq = dSq;
+              nearestIdx = idx;
+            }
+            if (dSq < 18 * 18 && p.y < lowestRailY) {
+              lowestRailY = p.y;
+            }
+          }
+        }
+      }
+      return { dist: Math.sqrt(minDistSq), lowestRailY, nearestIdx };
+    }
+
+    // Archipelago raw artistic elevation before track-corridor carving
+    function rawArchipelagoHeight(x, z) {
+      const r = Math.hypot(x * 0.92, z * 1.02);
+      const baseFalloff = smoothstep(340, 175, r);
+      const n1 = fbm2D(x * 0.0085 + 3.1, z * 0.0085 - 1.7, 5);
+      const n2 = fbm2D(x * 0.024 - 5.4, z * 0.024 + 4.2, 3);
+
+      // Central lagoon depression around (25, -15) so bay opens cleanly across sightlines
+      const bayHole = Math.exp(-((x - 25) ** 2 / (145 ** 2) + (z + 15) ** 2 / (118 ** 2)));
+
+      // 1) Southern Station & Harbor Promenade Plateau
+      const southTerrace = Math.exp(-((x + 45) ** 2 / (145 ** 2) + (z - 182) ** 2 / (48 ** 2))) * 15.5;
+      // 2) Eastern Solaris Lift Mountain Ridge
+      const eastSpire = Math.exp(-((x - 175) ** 2 / (78 ** 2) + (z - 122) ** 2 / (58 ** 2))) * 68.0;
+      // 3) Northern Lighthouse Headland & Cliffs
+      const northHeadland = Math.exp(-((x - 75) ** 2 / (85 ** 2) + (z + 195) ** 2 / (46 ** 2))) * 44.0;
+      // 4) Western Volcanic Ridges flanking the Crystal Cavern
+      const westRidgeOuter = Math.exp(-((x + 268) ** 2 / (48 ** 2) + (z - 65) ** 2 / (115 ** 2))) * 82.0;
+      const westRidgeInner = Math.exp(-((x + 165) ** 2 / (36 ** 2) + (z - 55) ** 2 / (85 ** 2))) * 52.0;
+
+      let h = -11.5
+        + baseFalloff * 14.0
+        + southTerrace
+        + eastSpire
+        + northHeadland
+        + westRidgeOuter
+        + westRidgeInner
+        + (n1 * 14.0 + n2 * 4.2) * baseFalloff
+        - bayHole * 21.0;
+
+      // Hydro-mist ocean trench around (210, -45): ensure deep sparkling water right under skim!
+      const hydroTrench = Math.exp(-((x - 212) ** 2 / (42 ** 2) + (z + 45) ** 2 / (55 ** 2)));
+      h = lerp(h, -6.5, hydroTrench * 0.92);
+
+      return h;
+    }
+
+    function sampleTerrainHeight(x, z) {
+      let h = rawArchipelagoHeight(x, z);
+      const clr = nearestTrackClearance(x, z);
+      if (clr.dist < 17.5 && Number.isFinite(clr.lowestRailY)) {
+        const blend = 1.0 - smoothstep(5.5, 17.5, clr.dist);
+        // Guarantee at least 3.2m clearance beneath the lowest rail spine in the corridor
+        const maxAllowed = clr.lowestRailY - 3.2;
+        if (h > maxAllowed) {
+          h = lerp(h, maxAllowed, blend);
+        }
+        // Under the station & brake run, level a crisp architectural foundation terrace at y = 10.6m
+        if (z > 146 && z < 174 && x > -92 && x < 34) {
+          const stBlend = (1 - smoothstep(6, 15, Math.abs(z - 160))) * (1 - smoothstep(30, 42, x - 4));
+          h = lerp(h, 10.6, clamp(stBlend, 0, 1) * 0.9);
+        }
+      }
+      return h;
+    }
+
+    // Build high-detail stratified island terrain mesh (210 x 210 grid over 700m x 640m)
+    {
+      const TERRAIN_W = 720;
+      const TERRAIN_D = 660;
+      const SEG = 200;
+      const geo = new THREE.PlaneGeometry(TERRAIN_W, TERRAIN_D, SEG, SEG);
+      geo.rotateX(-Math.PI / 2);
+
+      const posAttr = geo.attributes.position;
+      const colors = new Float32Array(posAttr.count * 3);
+
+      const cSeafloor = new THREE.Color(0x0d3b4c);
+      const cWetSand = new THREE.Color(0xd7be96);
+      const cDrySand = new THREE.Color(0xe6d2ad);
+      const cCoastGrass = new THREE.Color(0x4b7447);
+      const cOliveScrub = new THREE.Color(0x6c7c49);
+      const cWarmRock = new THREE.Color(0x8c624c);
+      const cBasalt = new THREE.Color(0x3a3f4b);
+      const cPeakSun = new THREE.Color(0xb98263);
+      const tmpCol = new THREE.Color();
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const z = posAttr.getZ(i);
+        const y = sampleTerrainHeight(x, z);
+        posAttr.setY(i, y);
+      }
+      geo.computeVertexNormals();
+      const normAttr = geo.attributes.normal;
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const y = posAttr.getY(i);
+        const z = posAttr.getZ(i);
+        const ny = normAttr.getY(i);
+        const slope = 1.0 - clamp(ny, 0, 1);
+        const strata = Math.sin(y * 0.55 + fbm2D(x * 0.03, z * 0.03, 2) * 2.5) * 0.5 + 0.5;
+
+        if (y < -0.4) {
+          tmpCol.lerpColors(cSeafloor, cWetSand, smoothstep(-7.0, -0.4, y));
+        } else if (y < 2.6) {
+          tmpCol.lerpColors(cWetSand, cDrySand, smoothstep(-0.4, 2.6, y));
+        } else if (y < 24.0) {
+          tmpCol.lerpColors(cCoastGrass, cOliveScrub, smoothstep(2.6, 24.0, y));
+        } else {
+          tmpCol.lerpColors(cWarmRock, cPeakSun, strata);
+        }
+
+        // Steep cliff faces expose dark volcanic basalt & warm sandstone strata
+        const cliffFactor = smoothstep(0.24, 0.52, slope);
+        const rockTone = tmpCol.clone().lerpColors(cBasalt, cWarmRock, strata * 0.65);
+        tmpCol.lerp(rockTone, cliffFactor);
+
+        // Western cavern area darkens into volcanic obsidian-basalt
+        if (x < -165 && z > -25 && z < 158) {
+          tmpCol.lerp(cBasalt, 0.55);
+        }
+
+        colors[i * 3] = tmpCol.r;
+        colors[i * 3 + 1] = tmpCol.g;
+        colors[i * 3 + 2] = tmpCol.b;
+      }
+
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const terrainMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        bumpMap: rockBumpTex,
+        bumpScale: 0.45,
+        roughness: 0.86,
+        metalness: 0.04
+      });
+      const terrainMesh = new THREE.Mesh(geo, terrainMat);
+      terrainMesh.receiveShadow = true;
+      terrainMesh.castShadow = true;
+      scene.add(terrainMesh);
+    }
+
+    // =========================================================================
+    // 6. ATMOSPHERIC SKY DOME & ANIMATED OCEAN SHADER
+    // =========================================================================
+    const skyUniforms = {
+      uSunDir: { value: SUN_DIR },
+      uCavern: { value: 0 },
+      uTime: { value: 0 }
+    };
+    {
+      const skyGeo = new THREE.SphereGeometry(1250, 48, 32);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: skyUniforms,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vDir;
+          uniform vec3 uSunDir;
+          uniform float uCavern;
+          uniform float uTime;
+
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+
+          float vnoise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+              u.y
+            );
+          }
+
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = clamp(d.y, 0.0, 1.0);
+
+            vec3 zenith = vec3(0.055, 0.145, 0.34);
+            vec3 midSky = vec3(0.24, 0.41, 0.64);
+            vec3 horizon = vec3(0.95, 0.55, 0.31);
+
+            vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.28, h));
+            col = mix(col, zenith, smoothstep(0.22, 0.85, h));
+
+            // Below horizon bounce
+            if (d.y < 0.0) {
+              col = mix(horizon * 0.72, vec3(0.04, 0.11, 0.19), smoothstep(0.0, 0.35, -d.y));
+            }
+
+            // Mie sunset glow & crisp solar disc
+            float mu = max(dot(d, uSunDir), 0.0);
+            col += vec3(1.0, 0.58, 0.24) * pow(mu, 6.0) * 0.42;
+            col += vec3(1.0, 0.82, 0.55) * pow(mu, 48.0) * 0.85;
+            float sunDisc = smoothstep(0.9991, 0.99965, mu);
+            col += vec3(2.0, 1.55, 0.98) * sunDisc;
+
+            // Painterly golden-hour cirrus cloud wisps
+            if (d.y > 0.03) {
+              vec2 cUV = d.xz / (d.y + 0.18) * 1.65 + vec2(uTime * 0.005, -uTime * 0.003);
+              float c1 = vnoise(cUV * 2.2);
+              float c2 = vnoise(cUV * 5.1 + vec2(c1 * 1.4, -c1 * 0.9));
+              float cloud = smoothstep(0.52, 0.86, c1 * 0.62 + c2 * 0.38) * smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.45, 0.88, d.y));
+              vec3 cloudCol = mix(vec3(0.96, 0.76, 0.64), vec3(1.0, 0.62, 0.34), pow(mu, 2.5));
+              col = mix(col, cloudCol, cloud * 0.42);
+            }
+
+            // Subtle high-zenith twilight pinpoint stars
+            if (h > 0.66) {
+              vec2 starGrid = d.xz / (d.y + 0.5) * 320.0;
+              vec2 cell = floor(starGrid);
+              vec2 local = fract(starGrid) - 0.5;
+              float s = hash(cell);
+              if (s > 0.9972 && length(local) < 0.28) {
+                float twinkle = 0.65 + 0.35 * sin(uTime * 2.2 + s * 90.0);
+                col += vec3(0.85, 0.92, 1.0) * smoothstep(0.66, 0.92, h) * twinkle * 0.38;
+              }
+            }
+
+            // Darken smoothly during deep cavern passage so tunnel portals pop
+            col = mix(col, vec3(0.02, 0.06, 0.10), uCavern * 0.75);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+      skyMesh.renderOrder = -2;
+      scene.add(skyMesh);
+    }
+
+    // Animated Ocean Bay Surface with Depth Foam & Sun-Path Reflections
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: SUN_DIR },
+      uCamPos: { value: new THREE.Vector3() },
+      uFogColor: { value: FOG_COAST_COLOR.clone() },
+      uFogDensity: { value: 0.00145 }
+    };
+    {
+      const waterGeo = new THREE.PlaneGeometry(1700, 1700, 220, 220);
+      waterGeo.rotateX(-Math.PI / 2);
+      const pos = waterGeo.attributes.position;
+      const shoreFactor = new Float32Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        const th = Math.abs(x) < 355 && Math.abs(z) < 325 ? sampleTerrainHeight(x, z) : -12;
+        shoreFactor[i] = clamp(-th / 6.5, 0, 1);
+      }
+      waterGeo.setAttribute('aDepth', new THREE.BufferAttribute(shoreFactor, 1));
+
+      const waterMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: waterUniforms,
+        vertexShader: `
+          attribute float aDepth;
+          uniform float uTime;
+          varying vec3 vWorldPos;
+          varying float vDepth;
+
+          void main() {
+            vec3 p = position;
+            float s1 = sin(dot(p.xz, vec2(0.062, 0.041)) + uTime * 1.35);
+            float s2 = sin(dot(p.xz, vec2(-0.048, 0.073)) - uTime * 1.15);
+            float amp = mix(0.04, 0.26, aDepth);
+            p.y += (s1 + s2 * 0.65) * amp;
+            vDepth = aDepth;
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uSunDir;
+          uniform vec3 uCamPos;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          varying vec3 vWorldPos;
+          varying float vDepth;
+
+          void main() {
+            vec2 xz = vWorldPos.xz;
+            // Four non-orthogonal directional swells eliminate rectilinear grid patterns
+            vec2 d1 = vec2(0.85, 0.52);
+            vec2 d2 = vec2(-0.46, 0.89);
+            vec2 d3 = vec2(0.29, -0.96);
+            vec2 d4 = vec2(-0.93, -0.37);
+
+            float g1 = cos(dot(xz, d1) * 0.19 + uTime * 1.65) * 0.055;
+            float g2 = cos(dot(xz, d2) * 0.31 - uTime * 2.05) * 0.042;
+            float g3 = cos(dot(xz, d3) * 0.53 + uTime * 2.45) * 0.026;
+            float g4 = cos(dot(xz, d4) * 0.89 - uTime * 3.10) * 0.015;
+
+            vec2 slope = d1 * g1 + d2 * g2 + d3 * g3 + d4 * g4;
+            vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
+
+            vec3 V = normalize(uCamPos - vWorldPos);
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.2);
+
+            float organicDepth = clamp(vDepth + (g1 + g2) * 0.55, 0.0, 1.0);
+            vec3 shallowCol = vec3(0.08, 0.52, 0.57);
+            vec3 deepCol = vec3(0.022, 0.125, 0.245);
+            vec3 skyRefl = vec3(0.74, 0.53, 0.41);
+
+            vec3 waterCol = mix(shallowCol, deepCol, smoothstep(0.04, 0.82, organicDepth));
+            waterCol = mix(waterCol, skyRefl, clamp(fresnel * 0.76, 0.0, 0.80));
+
+            // Dual-lobe sun glitter path (broad warm sheen + crisp micro-sparkles)
+            vec3 H = normalize(uSunDir + V);
+            float ndh = max(dot(N, H), 0.0);
+            float broadSheen = pow(ndh, 36.0) * 0.24;
+            float crispSparkle = pow(ndh, 240.0) * 1.15;
+            waterCol += vec3(1.15, 0.78, 0.44) * (broadSheen + crispSparkle);
+
+            // Organic shoreline surf lace
+            float surfPhase = sin(organicDepth * 22.0 - uTime * 2.4 + (g1 - g3) * 14.0) * 0.5 + 0.5;
+            float shoreFoam = (1.0 - smoothstep(0.01, 0.19, organicDepth)) * smoothstep(0.46, 0.88, surfPhase);
+            waterCol = mix(waterCol, vec3(0.90, 0.94, 0.96), shoreFoam * 0.65);
+
+            // Exponential atmospheric fog match
+            float dist = length(uCamPos - vWorldPos);
+            float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+            waterCol = mix(waterCol, uFogColor, clamp(fogF, 0.0, 1.0));
+
+            float alpha = mix(0.80, 0.97, smoothstep(0.0, 0.32, organicDepth));
+            gl_FragColor = vec4(waterCol, alpha);
+          }
+        `
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.y = 0.0;
+      scene.add(waterMesh);
+    }
+
+    // =========================================================================
+    // 7. AUTHORED TRI-CHORD STEEL COASTER TRACK, CROSSTIES, LIFT & SUPPORTS
+    // =========================================================================
+    // Helper: Sweep a circular cross-section along an arbitrary 3D frame curve (closed or open)
+    function createSweptTube(points, normals, binormals, radius, radialSegs, closed = true) {
+      const count = points.length;
+      const ringCount = closed ? count + 1 : count;
+      const verts = new Float32Array(ringCount * (radialSegs + 1) * 3);
+      const norms = new Float32Array(ringCount * (radialSegs + 1) * 3);
+      const uvs = new Float32Array(ringCount * (radialSegs + 1) * 2);
+      const indices = [];
+
+      const nVec = new THREE.Vector3();
+      for (let i = 0; i < ringCount; i++) {
+        const idx = i % count;
+        const p = points[idx];
+        const U = normals[idx];
+        const R = binormals[idx];
+        const vCoord = i / count;
+
+        for (let j = 0; j <= radialSegs; j++) {
+          const ang = (j / radialSegs) * Math.PI * 2;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          nVec.set(
+            R.x * ca + U.x * sa,
+            R.y * ca + U.y * sa,
+            R.z * ca + U.z * sa
+          );
+          const vi = (i * (radialSegs + 1) + j) * 3;
+          verts[vi] = p.x + nVec.x * radius;
+          verts[vi + 1] = p.y + nVec.y * radius;
+          verts[vi + 2] = p.z + nVec.z * radius;
+          norms[vi] = nVec.x;
+          norms[vi + 1] = nVec.y;
+          norms[vi + 2] = nVec.z;
+
+          const ui = (i * (radialSegs + 1) + j) * 2;
+          uvs[ui] = j / radialSegs;
+          uvs[ui + 1] = vCoord;
+        }
+      }
+
+      const stride = radialSegs + 1;
+      for (let i = 0; i < ringCount - 1; i++) {
+        for (let j = 0; j < radialSegs; j++) {
+          const a = i * stride + j;
+          const b = (i + 1) * stride + j;
+          const c = (i + 1) * stride + (j + 1);
+          const d = i * stride + (j + 1);
+          indices.push(a, b, d, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      return geo;
+    }
+
+    const RAIL_GAUGE_HALF = 0.58;
+    const SPINE_DROP = -0.44;
+
+    // Build Left Running Rail, Right Running Rail, and Heavy Vermilion Center Box/Tube Spine
+    {
+      const step = 2; // 1200 smooth longitudinal rings around circuit
+      const leftPts = [];
+      const rightPts = [];
+      const spinePts = [];
+      const subU = [];
+      const subR = [];
+
+      for (let i = 0; i < TRACK_SAMPLES; i += step) {
+        const p = railCenterP[i];
+        const u = trackU[i];
+        const r = trackR[i];
+        leftPts.push(p.clone().addScaledVector(r, -RAIL_GAUGE_HALF));
+        rightPts.push(p.clone().addScaledVector(r, RAIL_GAUGE_HALF));
+        spinePts.push(p.clone().addScaledVector(u, SPINE_DROP));
+        subU.push(u);
+        subR.push(r);
+      }
+
+      const leftGeo = createSweptTube(leftPts, subU, subR, 0.082, 8, true);
+      const rightGeo = createSweptTube(rightPts, subU, subR, 0.082, 8, true);
+      const spineGeo = createSweptTube(spinePts, subU, subR, 0.22, 8, true);
+
+      const leftMesh = new THREE.Mesh(leftGeo, MATERIALS.railSteel);
+      const rightMesh = new THREE.Mesh(rightGeo, MATERIALS.railSteel);
+      const spineMesh = new THREE.Mesh(spineGeo, MATERIALS.spineCoral);
+      leftMesh.castShadow = true;
+      rightMesh.castShadow = true;
+      spineMesh.castShadow = true;
+      spineMesh.receiveShadow = true;
+      scene.add(leftMesh, rightMesh, spineMesh);
+    }
+
+    // Instanced Y-Shaped Steel Crossties + Lift Chain Trough + LSM Stator Fins + Support Columns
+    {
+      // Build compound single geometry for one sculpted Y-crosstie (3 merged boxes via manual vertex buffer)
+      function makeBoxPart(w, h, d, tx, ty, tz, rz = 0) {
+        const g = new THREE.BoxGeometry(w, h, d);
+        const m = new THREE.Matrix4().makeRotationZ(rz).setPosition(tx, ty, tz);
+        g.applyMatrix4(m);
+        return g;
+      }
+
+      function concatGeometries(geos) {
+        let vTotal = 0;
+        let iTotal = 0;
+        geos.forEach((g) => {
+          vTotal += g.attributes.position.count;
+          iTotal += g.index.count;
+        });
+        const pos = new Float32Array(vTotal * 3);
+        const nor = new Float32Array(vTotal * 3);
+        const idx = new Uint32Array(iTotal);
+        let vOff = 0;
+        let iOff = 0;
+        geos.forEach((g) => {
+          pos.set(g.attributes.position.array, vOff * 3);
+          nor.set(g.attributes.normal.array, vOff * 3);
+          const gi = g.index.array;
+          for (let k = 0; k < gi.length; k++) idx[iOff + k] = gi[k] + vOff;
+          vOff += g.attributes.position.count;
+          iOff += gi.length;
+          g.dispose();
+        });
+        const out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        out.setIndex(new THREE.BufferAttribute(idx, 1));
+        return out;
+      }
+
+      const tieGeo = concatGeometries([
+        // Center collar around spine
+        makeBoxPart(0.36, 0.34, 0.20, 0, SPINE_DROP, 0, 0),
+        // Left & right flared struts up to running rails
+        makeBoxPart(0.68, 0.11, 0.14, -0.31, -0.21, 0, -0.58),
+        makeBoxPart(0.68, 0.11, 0.14, 0.31, -0.21, 0, 0.58),
+        // Rail saddle clips
+        makeBoxPart(0.14, 0.12, 0.18, -RAIL_GAUGE_HALF, -0.05, 0, 0),
+        makeBoxPart(0.14, 0.12, 0.18, RAIL_GAUGE_HALF, -0.05, 0, 0)
+      ]);
+
+      const tieStep = 3; // ~1.9m spacing -> 800 crossties in 1 draw call!
+      const tieCount = Math.floor(TRACK_SAMPLES / tieStep);
+      const tieInst = new THREE.InstancedMesh(tieGeo, MATERIALS.crosstieDark, tieCount);
+      tieInst.castShadow = true;
+      tieInst.receiveShadow = true;
+
+      const mat4 = new THREE.Matrix4();
+      const basisMat = new THREE.Matrix4();
+      const negT = new THREE.Vector3();
+
+      let tIdx = 0;
+      for (let i = 0; i < TRACK_SAMPLES && tIdx < tieCount; i += tieStep) {
+        negT.copy(trackT[i]).negate();
+        basisMat.makeBasis(trackR[i], trackU[i], negT);
+        basisMat.setPosition(railCenterP[i]);
+        tieInst.setMatrixAt(tIdx++, basisMat);
+      }
+      tieInst.instanceMatrix.needsUpdate = true;
+      tieInst.computeBoundingSphere();
+      scene.add(tieInst);
+
+      // Lift Catwalk Treads & Handrail Posts (Act I climb) + LSM Stator Blades (Act IV) + Brake Fins (Act V)
+      const catwalkTransforms = [];
+      const statorTransforms = [];
+
+      for (let i = 0; i < TRACK_SAMPLES; i += 3) {
+        const zone = trackZone[i];
+        negT.copy(trackT[i]).negate();
+        if (zone === 'lift') {
+          const m = new THREE.Matrix4().makeBasis(trackR[i], trackU[i], negT);
+          m.setPosition(railCenterP[i]);
+          catwalkTransforms.push(m);
+        } else if (zone === 'lsm' || zone === 'brake') {
+          const m = new THREE.Matrix4().makeBasis(trackR[i], trackU[i], negT);
+          m.setPosition(railCenterP[i]);
+          statorTransforms.push({ m, isLsm: zone === 'lsm' });
+        }
+      }
+
+      if (catwalkTransforms.length > 0) {
+        const cwGeo = concatGeometries([
+          // Center cable/chain trough channel
+          makeBoxPart(0.28, 0.12, 2.05, 0, -0.08, 0, 0),
+          // Right-side steel catwalk walkway plank + handrail post + top rail
+          makeBoxPart(0.68, 0.06, 2.05, 1.12, -0.14, 0, 0),
+          makeBoxPart(0.05, 1.05, 0.05, 1.44, 0.38, 0, 0),
+          makeBoxPart(0.05, 0.05, 2.08, 1.44, 0.90, 0, 0),
+          makeBoxPart(0.04, 0.04, 2.08, 1.44, 0.48, 0, 0)
+        ]);
+        const cwInst = new THREE.InstancedMesh(cwGeo, MATERIALS.brassMonument, catwalkTransforms.length);
+        catwalkTransforms.forEach((m, idx) => cwInst.setMatrixAt(idx, m));
+        cwInst.instanceMatrix.needsUpdate = true;
+        cwInst.computeBoundingSphere();
+        scene.add(cwInst);
+      }
+
+      if (statorTransforms.length > 0) {
+        const finGeo = new THREE.BoxGeometry(0.09, 0.28, 1.65);
+        finGeo.translate(0, 0.08, 0);
+        const finInst = new THREE.InstancedMesh(finGeo, MATERIALS.brassMonument, statorTransforms.length);
+        const cLsm = new THREE.Color(0x4bf5e8);
+        const cBrake = new THREE.Color(0xfbbf24);
+        statorTransforms.forEach(({ m, isLsm }, idx) => {
+          finInst.setMatrixAt(idx, m);
+          finInst.setColorAt(idx, isLsm ? cLsm : cBrake);
+        });
+        finInst.instanceMatrix.needsUpdate = true;
+        if (finInst.instanceColor) finInst.instanceColor.needsUpdate = true;
+        finInst.computeBoundingSphere();
+        scene.add(finInst);
+      }
+
+      // Structural Support Columns & Concrete Footings (Instanced)
+      const colTransforms = [];
+      const pierTransforms = [];
+      const colSpacing = 18; // every ~11.5m along track
+
+      for (let i = 8; i < TRACK_SAMPLES; i += colSpacing) {
+        // Skip inside station canopy, inverted top half of vertical loop, and cavern interior
+        const u = i / TRACK_SAMPLES;
+        if (u < 0.025 || u > 0.972) continue;
+        if (isCavernSample[i] > 0.25) continue;
+        if (trackU[i].y < 0.25) continue; // inverted / vertical loop walls supported by main A-frames
+
+        const p = railCenterP[i];
+        const spineWorld = p.clone().addScaledVector(trackU[i], SPINE_DROP - 0.12);
+        const groundY = sampleTerrainHeight(spineWorld.x, spineWorld.z);
+
+        // Do not drop a column through the lower track at the vertical loop crossover!
+        if (Math.abs(spineWorld.x + 92) < 10 && Math.abs(spineWorld.z + 122) < 14 && spineWorld.y > 20) continue;
+
+        const footingBaseY = Math.max(groundY - 0.8, -8.0);
+        const colHeight = spineWorld.y - (footingBaseY + 1.2);
+        if (colHeight < 1.2) continue;
+
+        const mCol = new THREE.Matrix4();
+        const radiusScale = clamp(0.28 + colHeight * 0.0042, 0.28, 0.65);
+        mCol.compose(
+          new THREE.Vector3(spineWorld.x, footingBaseY + 1.2 + colHeight * 0.5, spineWorld.z),
+          new THREE.Quaternion(),
+          new THREE.Vector3(radiusScale, colHeight, radiusScale)
+        );
+        colTransforms.push(mCol);
+
+        const mPier = new THREE.Matrix4().compose(
+          new THREE.Vector3(spineWorld.x, footingBaseY + 0.7, spineWorld.z),
+          new THREE.Quaternion(),
+          new THREE.Vector3(radiusScale * 2.6, 1.8, radiusScale * 2.6)
+        );
+        pierTransforms.push(mPier);
+
+        // Tall lift-hill & plunge columns get diagonal A-frame lateral buttress struts!
+        if (colHeight > 34) {
+          const sideSign = (i % (colSpacing * 2) === 8) ? 1 : -1;
+          const footX = spineWorld.x + trackR[i].x * sideSign * (colHeight * 0.22);
+          const footZ = spineWorld.z + trackR[i].z * sideSign * (colHeight * 0.22);
+          const gY2 = Math.max(sampleTerrainHeight(footX, footZ), -8.0);
+          const topPt = spineWorld.clone().add(new THREE.Vector3(0, -1.2, 0));
+          const botPt = new THREE.Vector3(footX, gY2 + 0.6, footZ);
+          const dir = topPt.clone().sub(botPt);
+          const len = dir.length();
+          const mid = botPt.clone().addScaledVector(dir, 0.5);
+          const qStrut = new THREE.Quaternion().setFromUnitVectors(WORLD_UP, dir.normalize());
+          const mStrut = new THREE.Matrix4().compose(
+            mid,
+            qStrut,
+            new THREE.Vector3(radiusScale * 0.78, len, radiusScale * 0.78)
+          );
+          colTransforms.push(mStrut);
+        }
+      }
+
+      const cylGeo = new THREE.CylinderGeometry(0.85, 1.12, 1, 10);
+      const colInst = new THREE.InstancedMesh(cylGeo, MATERIALS.supportColumn, colTransforms.length);
+      colInst.castShadow = true;
+      colInst.receiveShadow = true;
+      colTransforms.forEach((m, idx) => colInst.setMatrixAt(idx, m));
+      colInst.instanceMatrix.needsUpdate = true;
+      colInst.computeBoundingSphere();
+      scene.add(colInst);
+
+      const pierGeo = new THREE.CylinderGeometry(0.82, 1.05, 1, 8);
+      const pierInst = new THREE.InstancedMesh(pierGeo, MATERIALS.concretePier, pierTransforms.length);
+      pierInst.receiveShadow = true;
+      pierTransforms.forEach((m, idx) => pierInst.setMatrixAt(idx, m));
+      pierInst.instanceMatrix.needsUpdate = true;
+      pierInst.computeBoundingSphere();
+      scene.add(pierInst);
+    }
+
+    // =========================================================================
+    // 8. FIVE CHOREOGRAPHED ARCHITECTURAL LANDMARKS & WORLD PROPS
+    // =========================================================================
+    const animatedLandmarks = {
+      gyroRings: [],
+      lighthouseHead: null,
+      ferrisWheel: null,
+      ferrisGondolas: [],
+      lsmPortals: [],
+      balloons: [],
+      birdsInst: null,
+      birdData: []
+    };
+
+    // --- LANDMARK 1: HELIOS VAULTED GLASS & BRASS STATION (x = -56 .. +24, z = 160, y = 14) ---
+    {
+      const stationGroup = new THREE.Group();
+      stationGroup.position.set(-16, 14.0, 160);
+
+      // Boarding platforms flanking both sides of the track (clearance +/- 2.1m from rail center)
+      const platGeo = new THREE.BoxGeometry(72, 1.4, 5.2);
+      const platL = new THREE.Mesh(platGeo, MATERIALS.timberDeck);
+      platL.position.set(0, -0.85, -4.7);
+      platL.receiveShadow = true;
+      const platR = new THREE.Mesh(platGeo, MATERIALS.timberDeck);
+      platR.position.set(0, -0.85, 4.7);
+      platR.receiveShadow = true;
+      stationGroup.add(platL, platR);
+
+      // Stone foundation plinths under platforms
+      const baseGeo = new THREE.BoxGeometry(74, 4.2, 15.6);
+      const baseMesh = new THREE.Mesh(baseGeo, MATERIALS.stationIvory);
+      baseMesh.position.set(0, -3.4, 0);
+      baseMesh.receiveShadow = true;
+      baseMesh.castShadow = true;
+      stationGroup.add(baseMesh);
+
+      // Parabolic vaulted steel & brass canopy ribs + translucent glass skylight barrel
+      const archRibGeo = new THREE.TorusGeometry(7.2, 0.22, 10, 32, Math.PI);
+      for (let rx = -32; rx <= 32; rx += 8) {
+        const rib = new THREE.Mesh(archRibGeo, rx === 32 || rx === -32 ? MATERIALS.brassMonument : MATERIALS.stationIvory);
+        rib.rotation.y = Math.PI / 2;
+        rib.position.set(rx, -0.3, 0);
+        rib.castShadow = true;
+        stationGroup.add(rib);
+
+        // Warm pendant station lanterns hanging high on the inner arch ribs (well clear of heartline!)
+        if (rx < 32) {
+          for (const side of [-1, 1]) {
+            const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), MATERIALS.emissiveGold);
+            lantern.position.set(rx + 4, 4.2, side * 4.8);
+            stationGroup.add(lantern);
+          }
+        }
+      }
+
+      // Skylight barrel vault shell
+      const vaultGeo = new THREE.CylinderGeometry(7.12, 7.12, 64, 28, 1, true, -Math.PI * 0.44, Math.PI * 0.88);
+      vaultGeo.rotateZ(Math.PI / 2);
+      const vaultGlass = new THREE.Mesh(vaultGeo, MATERIALS.canopyGlass);
+      vaultGlass.position.set(0, -0.3, 0);
+      stationGroup.add(vaultGlass);
+
+      // Departure Dispatch Gantry Arch at x = +36 (world x = +20) with emerald launch lights
+      const portalRing = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.26, 10, 28, Math.PI), MATERIALS.brassMonument);
+      portalRing.rotation.y = Math.PI / 2;
+      portalRing.position.set(36, -0.2, 0);
+      stationGroup.add(portalRing);
+
+      const signalBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 2.8), MATERIALS.emissiveCyan);
+      signalBeacon.position.set(36.2, 4.15, 0);
+      stationGroup.add(signalBeacon);
+
+      scene.add(stationGroup);
+    }
+
+    // --- LANDMARK 2: BASALT SEA STACKS, ARCHED COASTAL VIADUCT & SOLARIS LIGHTHOUSE (Act II) ---
+    {
+      // Hexagonal layered basalt sea stacks rising out of the bay near the slalom turns
+      const stackPlacements = [
+        [162, -68, 46, 11],
+        [242, -36, 38, 9.5],
+        [182, -138, 52, 12],
+        [132, -88, 34, 8.5],
+        [48, -112, 29, 7.5],
+        [88, -62, 24, 6.5],
+        [-38, -82, 31, 8.0]
+      ];
+      const hexGeo = new THREE.CylinderGeometry(0.82, 1.08, 1, 6);
+      const stackMat = new THREE.MeshStandardMaterial({
+        color: 0x3b4250,
+        bumpMap: rockBumpTex,
+        bumpScale: 0.5,
+        roughness: 0.85,
+        metalness: 0.08
+      });
+
+      stackPlacements.forEach(([sx, sz, h, rad], sIdx) => {
+        if (nearestTrackClearance(sx, sz).dist < rad + 7.5) return;
+        const cluster = new THREE.Group();
+        cluster.position.set(sx, -4, sz);
+        for (let k = 0; k < 5; k++) {
+          const ang = (k / 5) * Math.PI * 2 + sIdx;
+          const offR = k === 0 ? 0 : rad * 0.48;
+          const subH = k === 0 ? h : h * (0.48 + 0.28 * hash2(sIdx, k));
+          const subRad = k === 0 ? rad * 0.56 : rad * 0.36;
+          const col = new THREE.Mesh(hexGeo, stackMat);
+          col.scale.set(subRad, subH, subRad);
+          col.position.set(Math.cos(ang) * offR, subH * 0.5, Math.sin(ang) * offR);
+          col.rotation.y = k * 0.5;
+          col.castShadow = true;
+          col.receiveShadow = true;
+          cluster.add(col);
+        }
+        scene.add(cluster);
+      });
+
+      // Arched Stone & Brass Viaduct Bridge spanning cleanly OVER the coaster dive around (110, 8.8, -148)
+      // Find closest track sample near (110, y, -148) to align bridge perpendicular to track!
+      let bridgeIdx = 0;
+      let bestBD = Infinity;
+      for (let i = 0; i < TRACK_SAMPLES; i++) {
+        const p = railCenterP[i];
+        const d = Math.hypot(p.x - 110, p.z + 148);
+        if (d < bestBD) {
+          bestBD = d;
+          bridgeIdx = i;
+        }
+      }
+      const bPos = railCenterP[bridgeIdx];
+      const bFwd = trackT[bridgeIdx].clone().setY(0).normalize();
+      const bSpan = new THREE.Vector3(-bFwd.z, 0, bFwd.x).normalize();
+
+      const viaduct = new THREE.Group();
+      viaduct.position.set(bPos.x, bPos.y + 13.5, bPos.z);
+      viaduct.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), bSpan);
+
+      // Bridge roadway deck 13.5m above the rails (headchopper thrill with abundant 11m+ clearance!)
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(58, 2.2, 6.4), MATERIALS.stationIvory);
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      viaduct.add(deck);
+
+      const trimBar = new THREE.Mesh(new THREE.BoxGeometry(58.4, 0.45, 6.8), MATERIALS.brassMonument);
+      trimBar.position.y = 1.25;
+      viaduct.add(trimBar);
+
+      // Flanking masonry piers at +-16m & +-27m along bridge span (well outside track clearance)
+      for (const px of [-26, -14, 14, 26]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(3.4, 34, 5.8), MATERIALS.stationIvory);
+        pier.position.set(px, -17.5, 0);
+        pier.castShadow = true;
+        pier.receiveShadow = true;
+        viaduct.add(pier);
+      }
+      // Grand central arch rib framing the coaster passage
+      const bridgeArch = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.9, 10, 28, Math.PI), MATERIALS.brassMonument);
+      bridgeArch.position.set(0, -13.0, 0);
+      viaduct.add(bridgeArch);
+      scene.add(viaduct);
+
+      // Solaris Cliffside Lighthouse at (80, y, -196) with rotating volumetric Fresnel beam
+      const lhX = 80;
+      const lhZ = -196;
+      const lhGround = Math.max(8, sampleTerrainHeight(lhX, lhZ));
+      const lighthouse = new THREE.Group();
+      lighthouse.position.set(lhX, lhGround, lhZ);
+
+      const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.4, 6, 16), MATERIALS.stationIvory);
+      towerBase.position.y = 3;
+      towerBase.castShadow = true;
+      lighthouse.add(towerBase);
+
+      for (let seg = 0; seg < 5; seg++) {
+        const rBot = lerp(4.0, 2.6, seg / 5);
+        const rTop = lerp(4.0, 2.6, (seg + 1) / 5);
+        const band = new THREE.Mesh(
+          new THREE.CylinderGeometry(rTop, rBot, 5.2, 16),
+          seg % 2 === 0 ? MATERIALS.spineCoral : MATERIALS.stationIvory
+        );
+        band.position.y = 6 + seg * 5.2 + 2.6;
+        band.castShadow = true;
+        lighthouse.add(band);
+      }
+
+      const gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.9, 1.2, 16), MATERIALS.brassMonument);
+      gallery.position.y = 32.5;
+      lighthouse.add(gallery);
+
+      const lanternGlass = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.8, 16), MATERIALS.emissiveGold);
+      lanternGlass.position.y = 35.0;
+      lighthouse.add(lanternGlass);
+
+      const cupola = new THREE.Mesh(new THREE.ConeGeometry(2.7, 3.2, 16), MATERIALS.brassMonument);
+      cupola.position.y = 38.4;
+      lighthouse.add(cupola);
+
+      // Rotating volumetric light-beam cones
+      const beamPivot = new THREE.Group();
+      beamPivot.position.y = 35.0;
+      const coneGeo = new THREE.ConeGeometry(14, 130, 20, 1, true);
+      coneGeo.rotateZ(Math.PI / 2);
+      coneGeo.translate(65, 0, 0);
+      const coneMat = new THREE.MeshBasicMaterial({
+        color: 0xffdf9a,
+        transparent: true,
+        opacity: 0.11,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const beam1 = new THREE.Mesh(coneGeo, coneMat);
+      const beam2 = new THREE.Mesh(coneGeo, coneMat);
+      beam2.rotation.y = Math.PI;
+      beamPivot.add(beam1, beam2);
+      lighthouse.add(beamPivot);
+      animatedLandmarks.lighthouseHead = beamPivot;
+
+      scene.add(lighthouse);
+    }
+
+    // --- LANDMARK 3: HELIOS KINETIC GYRO-RING MONUMENT INSIDE THE VERTICAL LOOP (-92, 36.3, -122) ---
+    {
+      const gyroGroup = new THREE.Group();
+      gyroGroup.position.set(-92.0, 36.3, -122.0);
+
+      // Sculpted pedestal rising from lagoon floor below loop center (clear of entry z=-131 and exit z=-113!)
+      const spirePedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 4.2, 44, 12), MATERIALS.stationIvory);
+      spirePedestal.position.set(0, -22, 0);
+      spirePedestal.castShadow = true;
+      gyroGroup.add(spirePedestal);
+
+      // Glowing miniature solar core at monument heart
+      const sunOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(3.1, 3), MATERIALS.emissiveGold);
+      gyroGroup.add(sunOrb);
+
+      const ringRadii = [6.2, 9.8, 13.6];
+      ringRadii.forEach((rad, idx) => {
+        const ringHolder = new THREE.Group();
+        const torus = new THREE.Mesh(
+          new THREE.TorusGeometry(rad, 0.36 + idx * 0.06, 12, 48),
+          idx === 1 ? MATERIALS.spineCoral : MATERIALS.brassMonument
+        );
+        torus.castShadow = true;
+        ringHolder.add(torus);
+
+        // Glowing astrolabe cardinal nodes on each ring
+        for (let a = 0; a < 4; a++) {
+          const ang = (a / 4) * Math.PI * 2;
+          const gem = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.55, 0),
+            idx === 1 ? MATERIALS.emissiveCyan : MATERIALS.emissiveGold
+          );
+          gem.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, 0);
+          ringHolder.add(gem);
+        }
+        ringHolder.rotation.set(idx * 0.4, idx * 0.7, 0);
+        gyroGroup.add(ringHolder);
+        animatedLandmarks.gyroRings.push(ringHolder);
+      });
+
+      scene.add(gyroGroup);
+    }
+
+    // --- LANDMARK 4: BIOLUMINESCENT CRYSTAL CAVERN VAULT & SEQUENTIAL LSM PORTAL RINGS (Act IV) ---
+    {
+      // Sweep a wide rocky cavern hood around the cavern samples (inner radius 7.4m around heartline!)
+      const cavPts = [];
+      const cavU = [];
+      const cavR = [];
+      const lsmGateFrames = [];
+
+      for (let i = 0; i < TRACK_SAMPLES; i += 2) {
+        if (isCavernSample[i] > 0.05) {
+          cavPts.push(heartlineP[i].clone());
+          cavU.push(trackU[i]);
+          cavR.push(trackR[i]);
+          if (trackZone[i] === 'lsm' && i % 10 === 0) {
+            lsmGateFrames.push(i);
+          }
+        }
+      }
+
+      if (cavPts.length > 4) {
+        // Build open-bottomed horseshoe rocky vault (angles -0.18*PI .. +1.18*PI)
+        const count = cavPts.length;
+        const arcSegs = 16;
+        const radius = 7.6;
+        const verts = [];
+        const norms = [];
+        const cols = [];
+        const indices = [];
+
+        const cRockDark = new THREE.Color(0x131d2b);
+        const cRockTeal = new THREE.Color(0x183446);
+        const tmp = new THREE.Color();
+
+        for (let i = 0; i < count; i++) {
+          const p = cavPts[i];
+          const U = cavU[i];
+          const R = cavR[i];
+          for (let j = 0; j <= arcSegs; j++) {
+            const ang = lerp(-0.22 * Math.PI, 1.22 * Math.PI, j / arcSegs);
+            const ca = Math.cos(ang);
+            const sa = Math.sin(ang);
+            const craggy = 1.0 + 0.14 * Math.sin(i * 0.7 + j * 1.9) + 0.08 * Math.cos(i * 1.3 - j * 2.7);
+            const rEff = radius * craggy;
+
+            const nx = R.x * ca + U.x * sa;
+            const ny = R.y * ca + U.y * sa;
+            const nz = R.z * ca + U.z * sa;
+
+            verts.push(p.x + nx * rEff, p.y + ny * rEff, p.z + nz * rEff);
+            norms.push(-nx, -ny, -nz); // inward-facing normals for interior cavern lighting
+            tmp.lerpColors(cRockDark, cRockTeal, Math.sin(ang) * 0.5 + 0.5);
+            cols.push(tmp.r, tmp.g, tmp.b);
+          }
+        }
+
+        const stride = arcSegs + 1;
+        for (let i = 0; i < count - 1; i++) {
+          for (let j = 0; j < arcSegs; j++) {
+            const a = i * stride + j;
+            const b = (i + 1) * stride + j;
+            const c = (i + 1) * stride + (j + 1);
+            const d = i * stride + (j + 1);
+            // Double-sided triangles so exterior mountain shell & interior vault are both solid
+            indices.push(a, d, b, b, d, c);
+            indices.push(a, b, d, b, c, d);
+          }
+        }
+
+        const cavGeo = new THREE.BufferGeometry();
+        cavGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        cavGeo.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
+        cavGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        cavGeo.setIndex(indices);
+        cavGeo.computeVertexNormals();
+
+        const cavMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          bumpMap: rockBumpTex,
+          bumpScale: 0.65,
+          roughness: 0.85,
+          metalness: 0.1,
+          side: THREE.DoubleSide
+        });
+        const cavMesh = new THREE.Mesh(cavGeo, cavMat);
+        cavMesh.castShadow = true;
+        cavMesh.receiveShadow = true;
+        scene.add(cavMesh);
+
+        // Sculpted Portal Stone Arches at Cavern Entrance & Exit
+        for (const endIdx of [0, count - 1]) {
+          const p = cavPts[endIdx];
+          const U = cavU[endIdx];
+          const R = cavR[endIdx];
+          const T = p.clone().sub(cavPts[clamp(endIdx === 0 ? 1 : count - 2, 0, count - 1)]).normalize();
+          const m = new THREE.Matrix4().makeBasis(R, U, T).setPosition(p);
+          const portal = new THREE.Mesh(new THREE.TorusGeometry(7.7, 1.15, 10, 24, Math.PI * 1.35), MATERIALS.brassMonument);
+          portal.rotation.z = -Math.PI * 0.175;
+          portal.applyMatrix4(m);
+          scene.add(portal);
+        }
+
+        // Instanced Bioluminescent Quartz Crystal Spires hugging cavern walls (>= 5.4m clear tunnel bore)
+        const crystalGeo = new THREE.ConeGeometry(0.34, 1.85, 5);
+        crystalGeo.translate(0, 0.85, 0);
+        const crystalTransformsTeal = [];
+        const crystalTransformsViolet = [];
+        const qCrys = new THREE.Quaternion();
+        const vInward = new THREE.Vector3();
+        const vTangent = new THREE.Vector3();
+
+        for (let i = 3; i < count - 3; i += 2) {
+          vTangent.copy(cavPts[Math.min(count - 1, i + 1)]).sub(cavPts[Math.max(0, i - 1)]).normalize();
+          for (let side = 0; side < 2; side++) {
+            const ang = side === 0
+              ? lerp(-0.05 * Math.PI, 0.34 * Math.PI, hash2(i, 1))
+              : lerp(0.66 * Math.PI, 1.05 * Math.PI, hash2(i, 2));
+            const ca = Math.cos(ang);
+            const sa = Math.sin(ang);
+            const p = cavPts[i];
+            const U = cavU[i];
+            const R = cavR[i];
+            const dirOut = new THREE.Vector3(
+              R.x * ca + U.x * sa,
+              R.y * ca + U.y * sa,
+              R.z * ca + U.z * sa
+            ).normalize();
+
+            const pos = p.clone().addScaledVector(dirOut, 7.15);
+            vInward.copy(dirOut).multiplyScalar(-0.45).addScaledVector(vTangent, 0.72).addScaledVector(U, 0.2).normalize();
+            qCrys.setFromUnitVectors(WORLD_UP, vInward);
+            const sc = 0.55 + hash2(i, side + 9) * 0.55;
+            const m = new THREE.Matrix4().compose(pos, qCrys, new THREE.Vector3(sc, sc * 1.15, sc));
+            if ((i + side) % 3 === 0) crystalTransformsViolet.push(m);
+            else crystalTransformsTeal.push(m);
+          }
+        }
+
+        const instTeal = new THREE.InstancedMesh(crystalGeo, MATERIALS.crystalTeal, crystalTransformsTeal.length);
+        crystalTransformsTeal.forEach((m, k) => instTeal.setMatrixAt(k, m));
+        instTeal.instanceMatrix.needsUpdate = true;
+        instTeal.computeBoundingSphere();
+        scene.add(instTeal);
+
+        const instViolet = new THREE.InstancedMesh(crystalGeo, MATERIALS.crystalViolet, crystalTransformsViolet.length);
+        crystalTransformsViolet.forEach((m, k) => instViolet.setMatrixAt(k, m));
+        instViolet.instanceMatrix.needsUpdate = true;
+        instViolet.computeBoundingSphere();
+        scene.add(instViolet);
+      }
+
+      // Sequential Hexagonal LSM Launch Portal Rings (Act IV Magnetic Boost)
+      const hexRingGeo = new THREE.TorusGeometry(4.85, 0.16, 8, 6);
+      const outerFrameGeo = new THREE.TorusGeometry(5.25, 0.24, 8, 6);
+      lsmGateFrames.forEach((sampleIdx, gateOrder) => {
+        const p = heartlineP[sampleIdx];
+        const negT = trackT[sampleIdx].clone().negate();
+        const m = new THREE.Matrix4().makeBasis(trackR[sampleIdx], trackU[sampleIdx], negT).setPosition(p);
+
+        const gateGroup = new THREE.Group();
+        gateGroup.applyMatrix4(m);
+
+        const outer = new THREE.Mesh(outerFrameGeo, MATERIALS.crosstieDark);
+        const innerMat = MATERIALS.emissiveCyan.clone();
+        const inner = new THREE.Mesh(hexRingGeo, innerMat);
+        gateGroup.add(outer, inner);
+        scene.add(gateGroup);
+
+        animatedLandmarks.lsmPortals.push({
+          u: sampleIdx / TRACK_SAMPLES,
+          mat: innerMat,
+          order: gateOrder
+        });
+      });
+    }
+
+    // --- LANDMARK 5: HARBOR BOARDWALK GRAND OBSERVATION FERRIS WHEEL (-142, y, 252) ---
+    {
+      const fwX = -142;
+      const fwZ = 252;
+      const fwGround = Math.max(4, sampleTerrainHeight(fwX, fwZ));
+      const fwHubY = fwGround + 28;
+      const WHEEL_R = 23.5;
+
+      const ferrisRoot = new THREE.Group();
+      ferrisRoot.position.set(fwX, fwHubY, fwZ);
+      ferrisRoot.rotation.y = 0.18; // faces cleanly across the harbor helix & bay sightlines
+
+      // Twin A-frame support legs
+      const legLen = 33;
+      for (const zSide of [-2.4, 2.4]) {
+        for (const xTilt of [-0.36, 0.36]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.58, legLen, 10), MATERIALS.stationIvory);
+          leg.position.set(Math.sin(xTilt) * legLen * 0.46, -Math.cos(xTilt) * legLen * 0.46, zSide);
+          leg.rotation.z = xTilt;
+          leg.castShadow = true;
+          ferrisRoot.add(leg);
+        }
+      }
+
+      const wheelSpinner = new THREE.Group();
+      for (const zRim of [-1.6, 1.6]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R, 0.32, 10, 48), MATERIALS.brassMonument);
+        rim.position.z = zRim;
+        wheelSpinner.add(rim);
+
+        const innerRim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R * 0.62, 0.16, 8, 36), MATERIALS.spineCoral);
+        innerRim.position.z = zRim;
+        wheelSpinner.add(innerRim);
+      }
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 4.6, 16), MATERIALS.brassMonument);
+      hub.rotation.x = Math.PI / 2;
+      wheelSpinner.add(hub);
+
+      const GONDOLA_COUNT = 14;
+      const spokeGeo = new THREE.CylinderGeometry(0.08, 0.08, WHEEL_R * 2, 6);
+      for (let g = 0; g < GONDOLA_COUNT; g++) {
+        const ang = (g / GONDOLA_COUNT) * Math.PI * 2;
+        if (g < GONDOLA_COUNT / 2) {
+          for (const zRim of [-1.6, 1.6]) {
+            const spoke = new THREE.Mesh(spokeGeo, MATERIALS.railSteel);
+            spoke.position.z = zRim;
+            spoke.rotation.z = ang;
+            wheelSpinner.add(spoke);
+          }
+        }
+
+        // Self-leveling passenger gondola pivot
+        const pivot = new THREE.Group();
+        pivot.position.set(Math.cos(ang) * WHEEL_R, Math.sin(ang) * WHEEL_R, 0);
+
+        const cab = new THREE.Mesh(
+          new THREE.CapsuleGeometry(1.05, 1.1, 6, 12),
+          g % 2 === 0 ? MATERIALS.spineCoral : MATERIALS.stationIvory
+        );
+        cab.position.y = -1.65;
+        const glow = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 8, 8),
+          g % 3 === 0 ? MATERIALS.emissiveCyan : MATERIALS.emissiveGold
+        );
+        glow.position.y = -0.35;
+        pivot.add(cab, glow);
+
+        wheelSpinner.add(pivot);
+        animatedLandmarks.ferrisGondolas.push(pivot);
+      }
+
+      ferrisRoot.add(wheelSpinner);
+      animatedLandmarks.ferrisWheel = wheelSpinner;
+      scene.add(ferrisRoot);
+    }
+
+    // --- COASTAL FOLIAGE (Instanced Mediterranean Pines), HOT-AIR BALLOONS & WHEELING SEABIRDS ---
+    {
+      const trunkTransforms = [];
+      const crownTransforms = [];
+      const qTree = new THREE.Quaternion();
+
+      for (let k = 0; k < 520; k++) {
+        const x = (hash2(k, 101) * 2 - 1) * 305;
+        const z = (hash2(k, 202) * 2 - 1) * 275;
+        const y = sampleTerrainHeight(x, z);
+        if (y < 3.6 || y > 54) continue;
+        // Skip western dark cavern zone & track corridor
+        if (x < -165 && z > -25 && z < 158) continue;
+        if (nearestTrackClearance(x, z).dist < 9.5) continue;
+
+        const hScale = 0.75 + hash2(k, 303) * 0.85;
+        qTree.setFromAxisAngle(WORLD_UP, hash2(k, 404) * Math.PI * 2);
+
+        trunkTransforms.push(
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(x, y + 1.4 * hScale, z),
+            qTree,
+            new THREE.Vector3(hScale, hScale, hScale)
+          )
+        );
+        crownTransforms.push(
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(x, y + 4.4 * hScale, z),
+            qTree,
+            new THREE.Vector3(hScale, hScale, hScale)
+          )
+        );
+      }
+
+      const trunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 3.2, 6);
+      const trunkInst = new THREE.InstancedMesh(trunkGeo, MATERIALS.timberDeck, trunkTransforms.length);
+      trunkTransforms.forEach((m, i) => trunkInst.setMatrixAt(i, m));
+      trunkInst.instanceMatrix.needsUpdate = true;
+      trunkInst.computeBoundingSphere();
+      scene.add(trunkInst);
+
+      const crownGeo = new THREE.ConeGeometry(2.1, 5.4, 7);
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0x385e3c, roughness: 0.82, metalness: 0.04 });
+      const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, crownTransforms.length);
+      crownInst.castShadow = true;
+      const cPineA = new THREE.Color(0x3b6941);
+      const cPineB = new THREE.Color(0x557744);
+      const cTmp = new THREE.Color();
+      crownTransforms.forEach((m, i) => {
+        crownInst.setMatrixAt(i, m);
+        cTmp.lerpColors(cPineA, cPineB, hash2(i, 505));
+        crownInst.setColorAt(i, cTmp);
+      });
+      crownInst.instanceMatrix.needsUpdate = true;
+      if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
+      crownInst.computeBoundingSphere();
+      scene.add(crownInst);
+
+      // Parallax Hot-Air Balloons drifting high above the bay
+      const balloonSpecs = [
+        [25, 138, -28, 1.25, 0.0],
+        [-55, 152, 42, 1.05, 1.7],
+        [135, 165, -145, 1.35, 3.1],
+        [-195, 144, -135, 1.15, 4.4],
+        [95, 128, 72, 0.95, 5.2]
+      ];
+      balloonSpecs.forEach(([bx, by, bz, sc, phase], idx) => {
+        const bGroup = new THREE.Group();
+        bGroup.position.set(bx, by, bz);
+        bGroup.scale.setScalar(sc);
+
+        const env = new THREE.Mesh(
+          new THREE.SphereGeometry(5.6, 18, 14),
+          idx % 2 === 0 ? MATERIALS.spineCoral : MATERIALS.brassMonument
+        );
+        env.scale.set(1, 1.26, 1);
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.1, 3.2, 14), MATERIALS.stationIvory);
+        skirt.position.y = -6.2;
+        const burner = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), MATERIALS.emissiveGold);
+        burner.position.y = -7.8;
+        const basket = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.8), MATERIALS.timberDeck);
+        basket.position.y = -9.6;
+
+        bGroup.add(env, skirt, burner, basket);
+        scene.add(bGroup);
+        animatedLandmarks.balloons.push({ group: bGroup, baseY: by, baseX: bx, baseZ: bz, phase });
+      });
+
+      // Instanced Coastal Seabirds wheeling around the bay & lighthouse cliffs
+      const birdGeo = new THREE.BufferGeometry();
+      const bVerts = new Float32Array([
+        0, 0, 0.45,  -1.15, 0.18, -0.15,  0, 0, -0.35,
+        0, 0, 0.45,   0, 0, -0.35,        1.15, 0.18, -0.15
+      ]);
+      birdGeo.setAttribute('position', new THREE.BufferAttribute(bVerts, 3));
+      birdGeo.computeVertexNormals();
+      const birdMat = new THREE.MeshStandardMaterial({
+        color: 0xf7f3eb,
+        roughness: 0.5,
+        side: THREE.DoubleSide
+      });
+      const BIRD_COUNT = 36;
+      const birdsInst = new THREE.InstancedMesh(birdGeo, birdMat, BIRD_COUNT);
+      birdsInst.frustumCulled = false;
+      for (let i = 0; i < BIRD_COUNT; i++) {
+        animatedLandmarks.birdData.push({
+          cx: lerp(-60, 140, hash2(i, 71)),
+          cz: lerp(-180, -30, hash2(i, 72)),
+          cy: lerp(28, 76, hash2(i, 73)),
+          rad: lerp(18, 48, hash2(i, 74)),
+          spd: lerp(0.28, 0.52, hash2(i, 75)),
+          phase: hash2(i, 76) * Math.PI * 2
+        });
+      }
+      animatedLandmarks.birdsInst = birdsInst;
+      scene.add(birdsInst);
+
+      // Moored & Cruising Sailboats across the Central Lagoon for Coastal Scale Cues
+      const boatCoords = [
+        [24, -26, 0.4],
+        [68, 16, -1.1],
+        [-22, 36, 2.1],
+        [108, -22, -0.5],
+        [-64, -28, 0.9]
+      ];
+      boatCoords.forEach(([bx, bz, rotY], idx) => {
+        if (sampleTerrainHeight(bx, bz) > -2.0 || nearestTrackClearance(bx, bz).dist < 22) return;
+        const boat = new THREE.Group();
+        boat.position.set(bx, 0.15, bz);
+        boat.rotation.y = rotY;
+
+        const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 3.8, 6, 12), MATERIALS.stationIvory);
+        hull.rotation.x = Math.PI / 2;
+        hull.scale.set(1.0, 1.0, 0.55);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.22, 4.8), idx % 2 === 0 ? MATERIALS.spineCoral : MATERIALS.brassMonument);
+        trim.position.y = 0.32;
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 9.2, 6), MATERIALS.brassMonument);
+        mast.position.set(0, 4.7, -0.3);
+
+        // Triangular mainsail
+        const sailGeo = new THREE.BufferGeometry();
+        sailGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+          0, 1.1, -0.25,
+          0, 8.9, -0.25,
+          0.35, 1.4, 3.35
+        ], 3));
+        sailGeo.computeVertexNormals();
+        const sailMat = new THREE.MeshStandardMaterial({
+          color: 0xfbf8f1,
+          roughness: 0.55,
+          side: THREE.DoubleSide
+        });
+        const sail = new THREE.Mesh(sailGeo, sailMat);
+        boat.add(hull, trim, mast, sail);
+        scene.add(boat);
+      });
+    }
+
+    // =========================================================================
+    // 9. AUTHORED LEAD HYPERCOASTER CAR (FIRST-PERSON COCKPIT + CHASE TRAIN)
+    // =========================================================================
+    // Attached to heartline rig; in POV Cockpit mode, the sculpted nose fairing & lap-bar sit naturally
+    // in the bottom ~12% peripheral frame without obstructing the forward track or horizon!
+    const vehicleRig = new THREE.Group();
+    scene.add(vehicleRig);
+
+    const cockpitGroup = new THREE.Group();
+    let noseLedMat = null;
+    {
+      // Symmetrical, low-profile sculpted hypercoaster front cowling (sits cleanly in bottom ~10% of POV)
+      const hoodGeo = new THREE.CapsuleGeometry(0.54, 1.15, 12, 24);
+      hoodGeo.rotateX(Math.PI / 2);
+      hoodGeo.scale(1.12, 0.34, 1.0);
+      const noseHood = new THREE.Mesh(hoodGeo, MATERIALS.cockpitFairing);
+      noseHood.position.set(0, -0.96, -1.52);
+      noseHood.rotation.x = 0.14;
+      cockpitGroup.add(noseHood);
+
+      // Dark carbon-weave center spine cowling & low side wheel-bogie bolsters
+      const centerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 1.46), MATERIALS.cockpitShell);
+      centerTrim.position.set(0, -0.76, -1.55);
+      centerTrim.rotation.x = 0.14;
+      cockpitGroup.add(centerTrim);
+
+      for (const side of [-1, 1]) {
+        const fender = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 1.05, 6, 12), MATERIALS.spineCoral);
+        fender.rotation.x = Math.PI / 2 - 0.10;
+        fender.rotation.z = side * 0.18;
+        fender.position.set(side * 0.68, -0.84, -1.52);
+        cockpitGroup.add(fender);
+      }
+
+      // Subtle non-glaring diegetic telemetry accent strips on cowling
+      noseLedMat = new THREE.MeshStandardMaterial({
+        color: 0xffd27d,
+        emissive: new THREE.Color(0xffa938),
+        emissiveIntensity: 0.72,
+        roughness: 0.3
+      });
+      for (const side of [-1, 1]) {
+        const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.025, 0.82), noseLedMat);
+        ledStrip.position.set(side * 0.22, -0.71, -1.56);
+        ledStrip.rotation.y = side * -0.06;
+        ledStrip.rotation.x = 0.14;
+        cockpitGroup.add(ledStrip);
+      }
+
+      // Brushed brass front grab-bar & low tinted wind deflector lip
+      const grabBar = new THREE.Mesh(
+        new THREE.TorusGeometry(0.54, 0.022, 10, 28, Math.PI * 0.76),
+        MATERIALS.brassMonument
+      );
+      grabBar.rotation.z = Math.PI * 0.12;
+      grabBar.rotation.x = -0.48;
+      grabBar.position.set(0, -0.96, -0.92);
+      cockpitGroup.add(grabBar);
+
+      const windLip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.64, 0.70, 0.13, 24, 1, true, Math.PI * 0.68, Math.PI * 0.64),
+        MATERIALS.cockpitVisor
+      );
+      windLip.position.set(0, -0.58, -0.64);
+      cockpitGroup.add(windLip);
+
+      // Headlight spot beam illuminating cavern crystals & rails ahead during tunnel dive
+      const headLight = new THREE.SpotLight(0xfff0d4, 0.0, 68, Math.PI * 0.28, 0.55, 1.2);
+      headLight.position.set(0, -0.55, -2.1);
+      headLight.target.position.set(0, -0.9, -24.0);
+      cockpitGroup.add(headLight, headLight.target);
+      cockpitGroup.userData.headLight = headLight;
+    }
+    vehicleRig.add(cockpitGroup);
+
+    // Trailing 3 Articulated Coaster Cars (visible in Orbit Chase Camera!)
+    const trailingCars = [];
+    {
+      const carGeo = new THREE.BoxGeometry(1.36, 0.68, 2.35);
+      const seatGeo = new THREE.BoxGeometry(1.05, 0.62, 0.42);
+      for (let c = 0; c < 3; c++) {
+        const carGroup = new THREE.Group();
+        const body = new THREE.Mesh(carGeo, c === 0 ? MATERIALS.cockpitFairing : MATERIALS.cockpitShell);
+        body.position.y = -0.58;
+        body.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.16, 2.38), MATERIALS.spineCoral);
+        stripe.position.y = -0.52;
+        const seat = new THREE.Mesh(seatGeo, MATERIALS.brassMonument);
+        seat.position.set(0, -0.14, 0.35);
+        carGroup.add(body, stripe, seat);
+        carGroup.visible = false;
+        scene.add(carGroup);
+        trailingCars.push(carGroup);
+      }
+    }
+
+    // =========================================================================
+    // 10. EVENT-DRIVEN VFX: HYDRO-SKIM MIST JETS & HIGH-SPEED SLIPSTREAM LINES
+    // =========================================================================
+    // 1) Hydro-Splash Water Spray Pool (triggered when skimming < 6.5m over bay water at speed!)
+    const SPRAY_COUNT = 140;
+    const sprayParticles = [];
+    const sprayInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(0.28, 0),
+      new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.72 }),
+      SPRAY_COUNT
+    );
+    sprayInst.frustumCulled = false;
+    scene.add(sprayInst);
+    for (let i = 0; i < SPRAY_COUNT; i++) {
+      sprayParticles.push({
+        active: false,
+        life: 0,
+        maxLife: 0.7,
+        pos: new THREE.Vector3(0, -999, 0),
+        vel: new THREE.Vector3(),
+        scale: 1
+      });
+    }
+    let sprayCursor = 0;
+
+    function spawnHydroSpray(origin, rightVec, upVec, fwdVec, speed) {
+      for (const side of [-1, 1]) {
+        const p = sprayParticles[sprayCursor];
+        sprayCursor = (sprayCursor + 1) % SPRAY_COUNT;
+        p.active = true;
+        p.life = 0;
+        p.maxLife = 0.55 + Math.random() * 0.35;
+        p.pos.copy(origin)
+          .addScaledVector(rightVec, side * (1.5 + Math.random() * 0.8))
+          .addScaledVector(fwdVec, -1.2);
+        p.pos.y = Math.max(0.2, origin.y - 1.1);
+        p.vel.copy(rightVec).multiplyScalar(side * (6.5 + Math.random() * 5.0))
+          .addScaledVector(upVec, 7.5 + Math.random() * 6.0)
+          .addScaledVector(fwdVec, speed * 0.32);
+        p.scale = 0.7 + Math.random() * 0.9;
+      }
+    }
+
+    // 2) Subtle peripheral air-mote specks (outer edge only, hidden in Chase Cam)
+    const STREAK_COUNT = 28;
+    const streakGroup = new THREE.Group();
+    const streakMat = new THREE.MeshBasicMaterial({
+      color: 0xfff5e4,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const streakGeo = new THREE.SphereGeometry(0.018, 5, 5);
+    streakGeo.scale(1, 1, 8.5);
+    const streakItems = [];
+    for (let i = 0; i < STREAK_COUNT; i++) {
+      const ang = (i / STREAK_COUNT) * Math.PI * 2;
+      const rad = 3.9 + (i % 3) * 0.85;
+      const mesh = new THREE.Mesh(streakGeo, streakMat);
+      const zStart = -4.0 - (i / STREAK_COUNT) * 14.0;
+      mesh.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.68, zStart);
+      streakGroup.add(mesh);
+      streakItems.push({ mesh, rad, ang });
+    }
+    camera.add(streakGroup);
+    scene.add(camera);
+
+    // =========================================================================
+    // 11. PROCEDURAL WEB AUDIO SOUNDSCAPE (Wind, Steel Rails, Lift Clacks, LSM)
+    // =========================================================================
+    const audioSys = {
+      ctx: null,
+      enabled: false,
+      master: null,
+      windFilter: null,
+      windGain: null,
+      railOsc: null,
+      railFilter: null,
+      railGain: null,
+      lsmOsc: null,
+      lsmGain: null,
+      lastTieIndex: -1,
+
+      init() {
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        this.ctx = ctx;
+
+        const master = ctx.createGain();
+        master.gain.value = 0.0;
+        master.connect(ctx.destination);
+        this.master = master;
+
+        // Pink/brown noise buffer for aerodynamic wind rush
+        const bufLen = ctx.sampleRate * 2;
+        const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+        const out = noiseBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufLen; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + white * 0.099046;
+          b1 = 0.96300 * b1 + white * 0.296516;
+          b2 = 0.57000 * b2 + white * 1.052691;
+          out[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+        }
+        const windSrc = ctx.createBufferSource();
+        windSrc.buffer = noiseBuf;
+        windSrc.loop = true;
+
+        const windFilter = ctx.createBiquadFilter();
+        windFilter.type = 'bandpass';
+        windFilter.frequency.value = 320;
+        windFilter.Q.value = 0.75;
+
+        const windGain = ctx.createGain();
+        windGain.gain.value = 0.08;
+        windSrc.connect(windFilter).connect(windGain).connect(master);
+        windSrc.start();
+
+        // Steel wheel-on-tubular-rail harmonic hum
+        const railOsc = ctx.createOscillator();
+        railOsc.type = 'sawtooth';
+        railOsc.frequency.value = 65;
+        const railFilter = ctx.createBiquadFilter();
+        railFilter.type = 'lowpass';
+        railFilter.frequency.value = 210;
+        const railGain = ctx.createGain();
+        railGain.gain.value = 0.04;
+        railOsc.connect(railFilter).connect(railGain).connect(master);
+        railOsc.start();
+
+        // LSM Magnetic Launch Harmonic Shimmer
+        const lsmOsc = ctx.createOscillator();
+        lsmOsc.type = 'triangle';
+        lsmOsc.frequency.value = 180;
+        const lsmGain = ctx.createGain();
+        lsmGain.gain.value = 0.0;
+        lsmOsc.connect(lsmGain).connect(master);
+        lsmOsc.start();
+
+        this.windFilter = windFilter;
+        this.windGain = windGain;
+        this.railOsc = railOsc;
+        this.railFilter = railFilter;
+        this.railGain = railGain;
+        this.lsmOsc = lsmOsc;
+        this.lsmGain = lsmGain;
+      },
+
+      triggerClack(freq = 920, gainAmt = 0.05) {
+        if (!this.ctx || !this.enabled) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(220, t + 0.032);
+        g.gain.setValueAtTime(gainAmt, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.035);
+        osc.connect(g).connect(this.master);
+        osc.start(t);
+        osc.stop(t + 0.04);
+      },
+
+      update(speed, zone, idx, paused) {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const targetMaster = this.enabled && !paused ? 0.55 : 0.0;
+        this.master.gain.setTargetAtTime(targetMaster, t, 0.08);
+        if (!this.enabled || paused) return;
+
+        const spdNorm = clamp(speed / 42, 0, 1);
+        this.windFilter.frequency.setTargetAtTime(220 + spdNorm * spdNorm * 1450, t, 0.06);
+        this.windGain.gain.setTargetAtTime(0.04 + spdNorm * spdNorm * 0.42, t, 0.06);
+
+        this.railOsc.frequency.setTargetAtTime(42 + speed * 2.45, t, 0.05);
+        this.railFilter.frequency.setTargetAtTime(140 + speed * 11, t, 0.05);
+        this.railGain.gain.setTargetAtTime(0.025 + spdNorm * 0.085, t, 0.05);
+
+        if (zone === 'lsm') {
+          this.lsmOsc.frequency.setTargetAtTime(140 + speed * 9.5, t, 0.05);
+          this.lsmGain.gain.setTargetAtTime(0.11, t, 0.06);
+        } else {
+          this.lsmGain.gain.setTargetAtTime(0.0, t, 0.1);
+        }
+
+        // Mechanical chain-lift anti-rollback clicks & high-speed rail tie pulses
+        const tieBucket = Math.floor(idx / 3);
+        if (tieBucket !== this.lastTieIndex) {
+          this.lastTieIndex = tieBucket;
+          if (zone === 'lift') {
+            this.triggerClack(1180, 0.055);
+          } else if (speed > 18) {
+            this.triggerClack(260 + speed * 3, 0.018);
+          }
+        }
+      }
+    };
+
+    // =========================================================================
+    // 12. RIDE STATE, CONTROLS, ACCESSIBILITY & VIEWPORT LIFECYCLE
+    // =========================================================================
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const rideState = {
+      u: 0.014,          // Starts gliding through Helios Station Departure Arch into Act I Lift!
+      speed: 15.2,       // m/s
+      verticalG: 1.0,
+      lateralG: 0.0,
+      lap: 1,
+      paused: false,
+      offscreenPaused: false,
+      cameraMode: 0,     // 0: POV Cockpit, 1: POV Clean, 2: Aerial Chase
+      comfort: prefersReducedMotion.matches,
+      hudHidden: false,
+      lookYaw: 0,
+      lookPitch: 0,
+      dragging: false,
+      lastPtrX: 0,
+      lastPtrY: 0,
+      suspOffset: 0,
+      suspVel: 0,
+      fovCurrent: 70,
+      elapsedTime: 0
+    };
+
+    // UI Elements
+    const btnPlay = document.getElementById('btn-play');
+    const btnCam = document.getElementById('btn-cam');
+    const btnComfort = document.getElementById('btn-comfort');
+    const btnAudio = document.getElementById('btn-audio');
+    const btnHud = document.getElementById('btn-hud');
+    const btnHudRestore = document.getElementById('btn-hud-restore');
+    const actButtons = Array.from(document.querySelectorAll('.act-btn'));
+    const sectorLabelEl = document.getElementById('sector-label');
+    const valSpeedEl = document.getElementById('val-speed');
+    const valAltEl = document.getElementById('val-alt');
+    const valGEl = document.getElementById('val-g');
+    const valStateEl = document.getElementById('val-state');
+    const dialFillEl = document.getElementById('dial-fill');
+    const loopBarEl = document.getElementById('loop-bar');
+
+    function syncControlLabels() {
+      btnPlay.textContent = rideState.paused ? 'Play' : 'Pause';
+      const camNames = ['POV · Cockpit', 'POV · Clean', 'Chase Cam'];
+      btnCam.textContent = camNames[rideState.cameraMode];
+      btnComfort.setAttribute('aria-pressed', String(rideState.comfort));
+      btnAudio.setAttribute('aria-pressed', String(audioSys.enabled));
+      btnAudio.textContent = audioSys.enabled ? 'Audio On' : 'Audio Off';
+      stageEl.classList.toggle('hud-hidden', rideState.hudHidden);
+
+      cockpitGroup.visible = rideState.cameraMode !== 1;
+      trailingCars.forEach((c) => { c.visible = rideState.cameraMode === 2; });
+    }
+    syncControlLabels();
+
+    prefersReducedMotion.addEventListener('change', (e) => {
+      rideState.comfort = e.matches;
+      syncControlLabels();
+    });
+
+    function seekToU(targetU) {
+      rideState.u = wrap01(targetU);
+      const idx = Math.floor(rideState.u * TRACK_SAMPLES) % TRACK_SAMPLES;
+      rideState.speed = refSpeed[idx];
+      rideState.suspOffset = 0;
+      rideState.suspVel = 0;
+    }
+
+    btnPlay.addEventListener('click', () => {
+      rideState.paused = !rideState.paused;
+      syncControlLabels();
+    });
+
+    btnCam.addEventListener('click', () => {
+      rideState.cameraMode = (rideState.cameraMode + 1) % 3;
+      syncControlLabels();
+    });
+
+    btnComfort.addEventListener('click', () => {
+      rideState.comfort = !rideState.comfort;
+      syncControlLabels();
+    });
+
+    btnAudio.addEventListener('click', () => {
+      audioSys.init();
+      if (audioSys.ctx && audioSys.ctx.state === 'suspended') {
+        audioSys.ctx.resume();
+      }
+      audioSys.enabled = !audioSys.enabled;
+      syncControlLabels();
+    });
+
+    function toggleHud() {
+      rideState.hudHidden = !rideState.hudHidden;
+      syncControlLabels();
+    }
+    btnHud.addEventListener('click', toggleHud);
+    btnHudRestore.addEventListener('click', toggleHud);
+
+    actButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        seekToU(parseFloat(btn.dataset.seek));
+      });
+    });
+
+    // Subtle pointer drag head-look around forward sightline
+    canvas.addEventListener('pointerdown', (e) => {
+      rideState.dragging = true;
+      rideState.lastPtrX = e.clientX;
+      rideState.lastPtrY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!rideState.dragging) return;
+      const dx = e.clientX - rideState.lastPtrX;
+      const dy = e.clientY - rideState.lastPtrY;
+      rideState.lastPtrX = e.clientX;
+      rideState.lastPtrY = e.clientY;
+      rideState.lookYaw = clamp(rideState.lookYaw - dx * 0.0032, -0.68, 0.68);
+      rideState.lookPitch = clamp(rideState.lookPitch - dy * 0.0026, -0.42, 0.45);
+    });
+    const endDrag = () => { rideState.dragging = false; };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('lostpointercapture', endDrag);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') {
+        e.preventDefault();
+        rideState.paused = !rideState.paused;
+        syncControlLabels();
+      } else if (e.key === 'c' || e.key === 'C') {
+        rideState.cameraMode = (rideState.cameraMode + 1) % 3;
+        syncControlLabels();
+      } else if (e.key === 'v' || e.key === 'V') {
+        rideState.comfort = !rideState.comfort;
+        syncControlLabels();
+      } else if (e.key === 'm' || e.key === 'M') {
+        btnAudio.click();
+      } else if (e.key === 'h' || e.key === 'H') {
+        toggleHud();
+      } else if (e.key >= '1' && e.key <= '5') {
+        const idx = parseInt(e.key, 10) - 1;
+        if (actButtons[idx]) seekToU(parseFloat(actButtons[idx].dataset.seek));
+      }
+    });
+
+    // Efficient background & offscreen lifecycle pausing
+    stageEl.addEventListener('contentvisibilityautostatechange', (e) => {
+      rideState.offscreenPaused = Boolean(e.skipped);
+    });
+    if (!('contentVisibility' in document.documentElement.style)) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          rideState.offscreenPaused = !entry.isIntersecting;
+        });
+      }, { rootMargin: '200px' });
+      io.observe(stageEl);
+    }
+    document.addEventListener('visibilitychange', () => {
+      rideState.offscreenPaused = document.hidden;
+    });
+
+    function handleResize() {
+      const w = Math.max(1, stageEl.clientWidth);
+      const h = Math.max(1, stageEl.clientHeight);
+      const mobileNow = window.matchMedia('(max-width: 768px)').matches;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.5 : 2));
+      renderer.setSize(w, h, false);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', handleResize);
+
+    // =========================================================================
+    // 13. MAIN SIMULATION, CAMERA CHOREOGRAPHY & RENDER LOOP
+    // =========================================================================
+    const timer = new THREE.Timer();
+    timer.connect(document);
+
+    const ACT_DEFS = [
+      { maxU: 0.195, label: '01 · Solaris Lift', btnIdx: 0 },
+      { maxU: 0.515, label: '02 · Abyssal Plunge', btnIdx: 1 },
+      { maxU: 0.755, label: '03 · Helios Loop', btnIdx: 2 },
+      { maxU: 0.885, label: '04 · Crystal Cavern', btnIdx: 3 },
+      { maxU: 1.001, label: '05 · Harbor Helix', btnIdx: 4 }
+    ];
+
+    const curFrame = {
+      pos: new THREE.Vector3(),
+      heartPos: new THREE.Vector3(),
+      T: new THREE.Vector3(),
+      U: new THREE.Vector3(),
+      R: new THREE.Vector3(),
+      kappa: new THREE.Vector3(),
+      bank: 0,
+      cavern: 0,
+      idx: 0
+    };
+    const lookAheadFrame = {
+      pos: new THREE.Vector3(),
+      heartPos: new THREE.Vector3(),
+      T: new THREE.Vector3(),
+      U: new THREE.Vector3(),
+      R: new THREE.Vector3(),
+      kappa: new THREE.Vector3(),
+      bank: 0,
+      cavern: 0,
+      idx: 0
+    };
+    const trailFrame = {
+      pos: new THREE.Vector3(),
+      heartPos: new THREE.Vector3(),
+      T: new THREE.Vector3(),
+      U: new THREE.Vector3(),
+      R: new THREE.Vector3(),
+      kappa: new THREE.Vector3(),
+      bank: 0,
+      cavern: 0,
+      idx: 0
+    };
+
+    const _camBasis = new THREE.Matrix4();
+    const _rigBasis = new THREE.Matrix4();
+    const _negT = new THREE.Vector3();
+    const _gazeT = new THREE.Vector3();
+    const _gazeR = new THREE.Vector3();
+    const _gazeU = new THREE.Vector3();
+    const _qBase = new THREE.Quaternion();
+    const _qLookYaw = new THREE.Quaternion();
+    const _qLookPitch = new THREE.Quaternion();
+    const _sprayMatrix = new THREE.Matrix4();
+    const _sprayQuat = new THREE.Quaternion();
+    const _sprayScale = new THREE.Vector3();
+    const _birdMat4 = new THREE.Matrix4();
+    const _birdPos = new THREE.Vector3();
+    const _birdFwd = new THREE.Vector3();
+    const _birdRight = new THREE.Vector3();
+    const _birdUp = new THREE.Vector3();
+
+    let sprayEmitAccum = 0;
+
+    function updateSimulation(dt) {
+      const simActive = !rideState.paused && !rideState.offscreenPaused;
+      const clampedDt = Math.min(dt, 0.05);
+
+      if (simActive && clampedDt > 0) {
+        rideState.elapsedTime += clampedDt;
+
+        // Sub-step coaster physics (4 substeps) for rock-solid integration
+        const subSteps = 4;
+        const subDt = clampedDt / subSteps;
+        for (let s = 0; s < subSteps; s++) {
+          const idx = Math.floor(rideState.u * TRACK_SAMPLES) % TRACK_SAMPLES;
+          rideState.speed = stepCoasterVelocity(rideState.speed, idx, subDt);
+          const du = (rideState.speed * subDt) / totalTrackLength;
+          const nextU = rideState.u + du;
+          if (nextU >= 1.0) rideState.lap += 1;
+          rideState.u = wrap01(nextU);
+        }
+      }
+
+      // Sample current coaster frame & 10m look-ahead anticipation frame
+      sampleTrack(rideState.u, curFrame);
+      sampleTrack(rideState.u + (rideState.comfort ? 4.5 : 10.5) / totalTrackLength, lookAheadFrame);
+
+      // Compute authentic vertical & lateral G-forces felt by the rider
+      const v = rideState.speed;
+      const centripVert = v * v * curFrame.kappa.dot(curFrame.U);
+      const gravVert = 9.81 * curFrame.U.y;
+      rideState.verticalG = (gravVert + centripVert) / 9.81;
+      rideState.lateralG = (v * v * curFrame.kappa.dot(curFrame.R) - 9.81 * curFrame.R.y) / 9.81;
+
+      // Spring-damped rider seat suspension response to vertical G
+      if (simActive) {
+        const targetSusp = clamp(-(rideState.verticalG - 1.0) * 0.026, -0.09, 0.08) * (rideState.comfort ? 0.25 : 1.0);
+        const springF = (targetSusp - rideState.suspOffset) * 48.0 - rideState.suspVel * 11.0;
+        rideState.suspVel += springF * clampedDt;
+        rideState.suspOffset += rideState.suspVel * clampedDt;
+      }
+
+      // Ease free-look back to center when not dragging
+      if (!rideState.dragging) {
+        const ease = 1.0 - Math.exp(-3.5 * clampedDt);
+        rideState.lookYaw = lerp(rideState.lookYaw, 0, ease);
+        rideState.lookPitch = lerp(rideState.lookPitch, 0, ease);
+      }
+
+      // Position lead coaster vehicle rig on exact heartline frame
+      _negT.copy(curFrame.T).negate();
+      _rigBasis.makeBasis(curFrame.R, curFrame.U, _negT);
+      vehicleRig.quaternion.setFromRotationMatrix(_rigBasis);
+      vehicleRig.position.copy(curFrame.heartPos);
+
+      // Update cockpit nose LED strip color & cavern headlight intensity
+      const zone = trackZone[curFrame.idx];
+      if (noseLedMat) {
+        if (zone === 'lsm') {
+          noseLedMat.emissive.setHex(0x18e6dc);
+          noseLedMat.color.setHex(0x88fffb);
+        } else if (rideState.verticalG > 2.6) {
+          noseLedMat.emissive.setHex(0xff471a);
+          noseLedMat.color.setHex(0xff9b80);
+        } else if (rideState.verticalG < 0.2) {
+          noseLedMat.emissive.setHex(0x36eb84);
+          noseLedMat.color.setHex(0x9effc5);
+        } else {
+          noseLedMat.emissive.setHex(0xffa938);
+          noseLedMat.color.setHex(0xffd27d);
+        }
+      }
+      const headLight = cockpitGroup.userData.headLight;
+      if (headLight) {
+        headLight.intensity = curFrame.cavern * 42.0;
+      }
+
+      // Position trailing articulated cars (when Chase Cam is active)
+      if (rideState.cameraMode === 2) {
+        for (let c = 0; c < trailingCars.length; c++) {
+          sampleTrack(rideState.u - ((c + 1) * 2.85) / totalTrackLength, trailFrame);
+          _negT.copy(trailFrame.T).negate();
+          _rigBasis.makeBasis(trailFrame.R, trailFrame.U, _negT);
+          trailingCars[c].quaternion.setFromRotationMatrix(_rigBasis);
+          trailingCars[c].position.copy(trailFrame.heartPos);
+        }
+      }
+
+      // Camera Choreography: POV Cockpit / POV Clean / Orbit Chase
+      const baseFov = isMobile ? 74 : 68;
+      const speedFovBoost = rideState.comfort ? 4.0 : 15.5;
+      const lsmExtra = zone === 'lsm' && !rideState.comfort ? 4.5 : 0.0;
+      const targetFov = baseFov + Math.pow(clamp((v - 12) / 31, 0, 1), 1.35) * speedFovBoost + lsmExtra;
+      rideState.fovCurrent = lerp(rideState.fovCurrent, targetFov, 1.0 - Math.exp(-6.5 * Math.max(0.008, clampedDt)));
+      if (Math.abs(camera.fov - rideState.fovCurrent) > 0.02) {
+        camera.fov = rideState.fovCurrent;
+        camera.updateProjectionMatrix();
+      }
+
+      if (rideState.cameraMode === 0 || rideState.cameraMode === 1) {
+        // Subtle natural human gaze lead into upcoming curvature (zero gimbal lock!)
+        const anticipation = rideState.comfort ? 0.12 : 0.28;
+        _gazeT.copy(curFrame.T).lerp(lookAheadFrame.T, anticipation).normalize();
+        _gazeU.copy(curFrame.U).addScaledVector(_gazeT, -curFrame.U.dot(_gazeT)).normalize();
+        _gazeR.crossVectors(_gazeT, _gazeU).normalize();
+        _negT.copy(_gazeT).negate();
+        _camBasis.makeBasis(_gazeR, _gazeU, _negT);
+        _qBase.setFromRotationMatrix(_camBasis);
+
+        // Apply subtle user head-look offsets in rider local space
+        _qLookYaw.setFromAxisAngle(WORLD_UP, rideState.lookYaw);
+        _qLookPitch.setFromAxisAngle(new THREE.Vector3(1, 0, 0), rideState.lookPitch);
+        camera.quaternion.copy(_qBase).multiply(_qLookYaw).multiply(_qLookPitch);
+
+        // Micro rail vibration at high speed (suppressed in Comfort Mode)
+        const vibAmp = rideState.comfort || !simActive ? 0 : clamp((v - 16) / 30, 0, 1) * 0.009;
+        const tNow = rideState.elapsedTime;
+        const vx = Math.sin(tNow * 43.0) * vibAmp;
+        const vy = Math.cos(tNow * 57.0) * vibAmp + rideState.suspOffset;
+
+        camera.position.copy(curFrame.heartPos)
+          .addScaledVector(curFrame.U, 0.14 + vy)
+          .addScaledVector(curFrame.R, vx)
+          .addScaledVector(curFrame.T, rideState.cameraMode === 1 ? 0.65 : -0.18);
+      } else {
+        // Mode 2: Cinematic Helicopter / Drone Chase Camera trailing above & slightly outside turn
+        sampleTrack(rideState.u - 13.5 / totalTrackLength, trailFrame);
+        camera.position.copy(trailFrame.heartPos)
+          .addScaledVector(WORLD_UP, 6.2)
+          .addScaledVector(trailFrame.R, 3.8);
+        const targetPt = curFrame.heartPos.clone().addScaledVector(curFrame.T, 6.0);
+        const mLook = new THREE.Matrix4().lookAt(camera.position, targetPt, WORLD_UP);
+        camera.quaternion.setFromRotationMatrix(mLook);
+      }
+
+      // Dynamic Atmosphere Transition: Golden Coastal Sunset <-> Deep Bioluminescent Cavern
+      const cav = curFrame.cavern;
+      scene.fog.color.lerpColors(FOG_COAST_COLOR, FOG_CAVERN_COLOR, cav);
+      scene.fog.density = lerp(0.00145, 0.0042, cav);
+      hemiLight.intensity = lerp(0.88, 0.32, cav);
+      sunLight.intensity = lerp(2.85, 0.35, cav);
+      renderer.toneMappingExposure = lerp(1.04, 1.24, cav);
+      skyUniforms.uCavern.value = cav;
+      skyUniforms.uTime.value = rideState.elapsedTime;
+      waterUniforms.uTime.value = rideState.elapsedTime;
+      waterUniforms.uCamPos.value.copy(camera.position);
+      waterUniforms.uFogColor.value.copy(scene.fog.color);
+      waterUniforms.uFogDensity.value = scene.fog.density;
+
+      // Animate Architectural Landmarks & Wildlife
+      const tAnim = rideState.elapsedTime;
+      animatedLandmarks.gyroRings.forEach((ring, idx) => {
+        const dir = idx % 2 === 0 ? 1 : -1;
+        ring.rotation.x += dir * (0.24 + idx * 0.08) * (simActive ? clampedDt : 0);
+        ring.rotation.y += -dir * (0.32 - idx * 0.05) * (simActive ? clampedDt : 0);
+      });
+
+      if (animatedLandmarks.lighthouseHead && simActive) {
+        animatedLandmarks.lighthouseHead.rotation.y += clampedDt * 0.65;
+      }
+
+      if (animatedLandmarks.ferrisWheel && simActive) {
+        animatedLandmarks.ferrisWheel.rotation.z += clampedDt * 0.16;
+        const wRot = animatedLandmarks.ferrisWheel.rotation.z;
+        animatedLandmarks.ferrisGondolas.forEach((piv) => {
+          piv.rotation.z = -wRot; // keep passenger cabins upright!
+        });
+      }
+
+      // Sequential wave pulse on LSM Magnetic Launch Portals ahead of the train
+      animatedLandmarks.lsmPortals.forEach((gate) => {
+        let du = gate.u - rideState.u;
+        if (du < -0.5) du += 1;
+        const nearPulse = Math.exp(-((du * 115) ** 2));
+        const wave = Math.sin(tAnim * 5.2 - gate.order * 0.75) * 0.5 + 0.5;
+        gate.mat.emissiveIntensity = 0.88 + wave * 0.42 + nearPulse * 0.55;
+      });
+
+      animatedLandmarks.balloons.forEach((b) => {
+        b.group.position.y = b.baseY + Math.sin(tAnim * 0.45 + b.phase) * 3.2;
+        b.group.position.x = b.baseX + Math.cos(tAnim * 0.18 + b.phase) * 6.0;
+      });
+
+      if (animatedLandmarks.birdsInst) {
+        const bd = animatedLandmarks.birdData;
+        for (let i = 0; i < bd.length; i++) {
+          const b = bd[i];
+          const ang = tAnim * b.spd + b.phase;
+          _birdPos.set(
+            b.cx + Math.cos(ang) * b.rad,
+            b.cy + Math.sin(ang * 2.0 + b.phase) * 2.4,
+            b.cz + Math.sin(ang) * b.rad
+          );
+          _birdFwd.set(-Math.sin(ang), 0, Math.cos(ang)).normalize();
+          _birdRight.crossVectors(_birdFwd, WORLD_UP).normalize();
+          _birdUp.crossVectors(_birdRight, _birdFwd).normalize();
+          const flap = 0.75 + Math.sin(tAnim * 8.5 + i * 1.3) * 0.35;
+          _birdMat4.makeBasis(_birdRight, _birdUp, _birdFwd.negate());
+          _birdMat4.scale(new THREE.Vector3(1, flap, 1));
+          _birdMat4.setPosition(_birdPos);
+          animatedLandmarks.birdsInst.setMatrixAt(i, _birdMat4);
+        }
+        animatedLandmarks.birdsInst.instanceMatrix.needsUpdate = true;
+      }
+
+      // Event-Driven VFX 1: Hydro-Mist Trench Spray when skimming low over bay water
+      if (simActive && curFrame.pos.y < 7.2 && curFrame.cavern < 0.1 && v > 22) {
+        sprayEmitAccum += clampedDt * 55;
+        while (sprayEmitAccum >= 1) {
+          sprayEmitAccum -= 1;
+          spawnHydroSpray(curFrame.pos, curFrame.R, WORLD_UP, curFrame.T, v);
+        }
+      }
+      for (let i = 0; i < SPRAY_COUNT; i++) {
+        const p = sprayParticles[i];
+        if (p.active) {
+          if (simActive) {
+            p.life += clampedDt;
+            p.vel.y -= 15.0 * clampedDt;
+            p.pos.addScaledVector(p.vel, clampedDt);
+          }
+          if (p.life >= p.maxLife) {
+            p.active = false;
+            _sprayMatrix.makeScale(0, 0, 0);
+          } else {
+            const lifeFrac = p.life / p.maxLife;
+            const s = p.scale * Math.sin(lifeFrac * Math.PI) * 1.35;
+            _sprayScale.setScalar(Math.max(0.01, s));
+            _sprayMatrix.compose(p.pos, _sprayQuat, _sprayScale);
+          }
+        } else {
+          _sprayMatrix.makeScale(0, 0, 0);
+        }
+        sprayInst.setMatrixAt(i, _sprayMatrix);
+      }
+      sprayInst.instanceMatrix.needsUpdate = true;
+
+      // Event-Driven VFX 2: Subtle peripheral air motes above 31 m/s (hidden in Chase Cam)
+      streakGroup.visible = rideState.cameraMode !== 2;
+      const streakAlpha = rideState.comfort || rideState.cameraMode === 2 ? 0 : smoothstep(31.0, 42.0, v) * 0.16;
+      streakMat.opacity = streakAlpha;
+      if (streakAlpha > 0.005 && simActive) {
+        for (let i = 0; i < streakItems.length; i++) {
+          const m = streakItems[i].mesh;
+          m.position.z += v * 1.45 * clampedDt;
+          if (m.position.z > -0.6) m.position.z -= 15.0;
+        }
+      }
+
+      // Audio synthesis update
+      audioSys.update(v, zone, curFrame.idx, !simActive);
+
+      // Update HUD Telemetry (tabular-nums fixed width, zero layout shift)
+      const kmh = Math.round(v * 3.6);
+      valSpeedEl.textContent = String(kmh);
+      const dialArc = clamp((kmh / 165) * 126, 0, 126);
+      dialFillEl.style.strokeDasharray = `${dialArc.toFixed(1)} 180`;
+
+      valAltEl.textContent = `${Math.max(0, Math.round(curFrame.pos.y))} m`;
+      const gVal = rideState.verticalG;
+      valGEl.textContent = `${gVal >= 0 ? '+' : ''}${gVal.toFixed(1)} G`;
+
+      // Semantic ride state badge
+      let stateText = 'Cruising';
+      let stateTone = 'normal';
+      if (zone === 'lift') {
+        stateText = 'Cable Lift';
+      } else if (zone === 'lsm') {
+        stateText = 'LSM Boost';
+        stateTone = 'boost';
+      } else if (zone === 'brake') {
+        stateText = 'Mag Brake';
+      } else if (curFrame.U.y < -0.25) {
+        stateText = 'Inverted';
+        stateTone = 'highg';
+      } else if (curFrame.pos.y < 6.8 && curFrame.cavern < 0.1 && v > 25) {
+        stateText = 'Hydro Skim';
+        stateTone = 'boost';
+      } else if (gVal < 0.15) {
+        stateText = 'Zero-G Air';
+        stateTone = 'air';
+      } else if (gVal > 2.65) {
+        stateText = 'High-G Pull';
+        stateTone = 'highg';
+      }
+      valStateEl.textContent = stateText;
+      valStateEl.dataset.tone = stateTone;
+
+      loopBarEl.style.width = `${(rideState.u * 100).toFixed(1)}%`;
+
+      // Active sector pill highlight
+      const activeAct = ACT_DEFS.find((a) => rideState.u <= a.maxU) || ACT_DEFS[0];
+      if (sectorLabelEl.textContent !== activeAct.label) {
+        sectorLabelEl.textContent = activeAct.label;
+      }
+      actButtons.forEach((btn, i) => {
+        btn.classList.toggle('is-active', i === activeAct.btnIdx);
+      });
+    }
+
+    function animate(timestamp) {
+      requestAnimationFrame(animate);
+      timer.update(timestamp);
+      const dt = timer.getDelta();
+
+      updateSimulation(dt);
+
+      if (!rideState.offscreenPaused) {
+        renderer.info.reset();
+        composer.render();
+      }
+    }
+
+    // Diagnostic & QA hook for deterministic inspection across every sector
+    window.__RIDE__ = {
+      seek(u) {
+        seekToU(u);
+        updateSimulation(0.016);
+        renderer.info.reset();
+        composer.render();
+      },
+      setCameraMode(mode) {
+        rideState.cameraMode = clamp(mode, 0, 2);
+        syncControlLabels();
+        updateSimulation(0.016);
+        renderer.info.reset();
+        composer.render();
+      },
+      setPaused(p) {
+        rideState.paused = Boolean(p);
+        syncControlLabels();
+      },
+      getMetrics() {
+        return {
+          u: Number(rideState.u.toFixed(4)),
+          speedKmh: Math.round(rideState.speed * 3.6),
+          altitudeM: Number(curFrame.pos.y.toFixed(2)),
+          verticalG: Number(rideState.verticalG.toFixed(2)),
+          lateralG: Number(rideState.lateralG.toFixed(2)),
+          upY: Number(curFrame.U.y.toFixed(3)),
+          cavern: Number(curFrame.cavern.toFixed(2)),
+          trackLengthM: Math.round(totalTrackLength),
+          lap: rideState.lap,
+          paused: rideState.paused,
+          cameraMode: rideState.cameraMode,
+          comfort: rideState.comfort,
+          render: {
+            calls: renderer.info.render.calls,
+            triangles: renderer.info.render.triangles,
+            geometries: renderer.info.memory.geometries,
+            textures: renderer.info.memory.textures,
+            dpr: renderer.getPixelRatio()
+          }
+        };
+      }
+    };
+
+    handleResize();
+    updateSimulation(0.016);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
