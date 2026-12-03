@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vesper — an alpine dusk coaster</title>
+<meta name="description" content="A first-person roller coaster ride at dusk, drawn live in your browser with Three.js.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23ffb46a' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #f6ecd9; --ink-2: rgba(246, 236, 217, .62); --ink-3: rgba(246, 236, 217, .28); --accent: #ffb46a;
+    --sans: "Bahnschrift", "Avenir Next Condensed", "Futura", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    --serif: "Bodoni MT", Didot, "Playfair Display", Georgia, "Times New Roman", serif;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141a2e; color: var(--ink); font-family: var(--sans); }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #view.dragging { cursor: grabbing; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; opacity: .35;
+    background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 52%, rgba(8,6,18,.55) 100%); }
+  #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; transition: opacity .5s; }
+  #ui.hidden { opacity: 0; }
+
+  .label { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-2); }
+
+  #title { position: absolute; left: 0; right: 0; top: 15%; text-align: center; opacity: 0; transition: opacity 1.6s ease; }
+  #title.show { opacity: 1; }
+  #title h1 { margin: 0; font: italic 400 clamp(56px, 11vw, 148px)/1 var(--serif); letter-spacing: .04em; text-indent: .04em;
+    text-shadow: 0 2px 30px rgba(20, 10, 40, .55); }
+  #title .rule { width: 64px; height: 1px; margin: 18px auto 14px; background: var(--accent); }
+  #title p { margin: 0; font-size: 13px; letter-spacing: .42em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 12px rgba(20,10,40,.6); }
+
+  #card { position: absolute; left: clamp(20px, 4vw, 56px); bottom: 168px; display: flex; align-items: baseline; gap: 14px;
+    opacity: 0; transform: translateY(8px); transition: opacity .7s ease, transform .7s ease; }
+  #card.show { opacity: 1; transform: none; }
+  #card b { font: italic 400 34px/1 var(--serif); color: var(--accent); }
+  #card span { font-size: 13px; letter-spacing: .34em; text-transform: uppercase; text-shadow: 0 1px 10px rgba(20,10,40,.7); }
+  #card::before { content: ""; width: 28px; height: 1px; background: var(--ink-3); align-self: center; }
+
+  #hud { position: absolute; left: clamp(20px, 4vw, 56px); bottom: 84px; text-shadow: 0 1px 12px rgba(20,10,40,.7); }
+  #speed { display: flex; align-items: baseline; gap: 8px; }
+  #speed b { font: 300 clamp(40px, 5vw, 58px)/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  #speed i { font-style: normal; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-2); }
+  #sub { display: flex; gap: 20px; margin-top: 8px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  #sub b { font-weight: 400; color: var(--ink); margin-left: 6px; }
+  #sub .hot b { color: var(--accent); }
+
+  #lap { position: absolute; left: 50%; bottom: 44px; width: min(320px, 36vw); transform: translateX(-50%); }
+  #lap .track { position: relative; height: 1px; background: var(--ink-3); }
+  #lap .fill { position: absolute; left: 0; top: 0; height: 1px; width: 0; background: var(--accent); }
+  #lap .dot { position: absolute; top: -2.5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  #lap .tick { position: absolute; top: -3px; width: 1px; height: 7px; background: var(--ink-3); }
+  #lap .caption { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-3); }
+
+  #hint { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 12px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--ink-2); text-shadow: 0 1px 10px rgba(20,10,40,.7); transition: opacity .8s; white-space: nowrap; }
+  #hint.gone { opacity: 0; }
+  #hint em { font-style: normal; color: var(--accent); }
+
+  #keys { position: absolute; right: clamp(16px, 3vw, 36px); top: clamp(14px, 3vw, 28px); display: flex; gap: 8px; pointer-events: auto; }
+  #keys button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--ink-3); background: rgba(20, 16, 36, .28); backdrop-filter: blur(6px);
+    color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: border-color .2s, background .2s; padding: 0; }
+  #keys button:hover, #keys button:focus-visible { border-color: var(--accent); outline: none; }
+  #keys svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  #keys .off { opacity: .45; }
+
+  #fallback { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 32px; background: #141a2e; }
+  #fallback.show { display: grid; }
+  #fallback h2 { font: italic 400 44px/1.1 var(--serif); margin: 0 0 12px; }
+  #fallback p { max-width: 46ch; margin: 0 auto; line-height: 1.6; color: var(--ink-2); font-size: 15px; }
+  #fallback code { color: var(--accent); font-size: 13px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="First-person view from the Vesper roller coaster"></canvas>
+<div id="vignette"></div>
+<div id="ui">
+  <div id="title"><h1>Vesper</h1><div class="rule"></div><p>an alpine dusk coaster</p></div>
+  <div id="card"><b id="cardNo">01</b><span id="cardName">Station</span></div>
+  <div id="hud">
+    <div id="speed"><b id="v">0</b><i>km/h</i></div>
+    <div id="sub"><span>alt<b id="alt">0 m</b></span><span class="hot">g<b id="g">1.0</b></span></div>
+  </div>
+  <div id="lap"><div class="caption"><span>one lap</span><span id="lapTime">69 s</span></div><div class="track"><i class="fill" id="lapFill"></i><i class="dot" id="lapDot"></i></div></div>
+  <div id="hint"><em>Drag</em> to look around &nbsp;·&nbsp; click for sound</div>
+  <div id="keys">
+    <button id="btnSound" type="button" aria-label="Sound on or off" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button id="btnPause" type="button" aria-label="Pause or resume" title="Pause (Space)"><svg viewBox="0 0 24 24"><path class="pause" d="M9 6v12M15 6v12"/><path class="play" d="M8 5.5v13l10-6.5z"/></svg></button>
+  </div>
+</div>
+<div id="fallback" role="alert"><div><h2>The ride could not start</h2><p id="fallbackText"></p></div></div>
+
+<script>
+// Shown if Three.js cannot be fetched or WebGL is unavailable.
+(function () {
+  var shown = false;
+  window.__fail = function (msg) { if (shown) return; shown = true; document.getElementById('fallbackText').textContent = msg; document.getElementById('fallback').classList.add('show'); };
+  window.__pageState = 'loading';
+  window.addEventListener('error', function (e) { if (e.message && /three|import|module/i.test(e.message + (e.filename || ''))) window.__fail('Three.js could not be loaded from the CDN. This page needs one internet connection to fetch it; reload when you are online.'); }, false);
+  setTimeout(function () { if (window.__pageState === 'loading') window.__fail('Three.js has not arrived from the CDN yet. This page needs one internet connection to fetch it; reload when you are online.'); }, 15000);
+})();
+</script>
+<script>
+/*==TRACK-BEGIN==*/
+// Track core: layout, frames and speed profile of the circuit. Pure math, no renderer.
+// The integrated path is the rider's heartline; rails, spine, supports and camera hang off its frame.
+const TrackKit = (() => {
+  const DEG = Math.PI / 180, G = 9.81, EASE = 0.2;
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const smooth = t => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
+  // Integrate a rate shape into a cumulative curve g: g(0) = 0, g(1) = 1, g' proportional to the shape.
+  function cum(shape) {
+    const n = 128, acc = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) acc[i + 1] = acc[i] + 0.5 * (shape(i / n) + shape((i + 1) / n));
+    for (let i = 1; i <= n; i++) acc[i] /= acc[n];
+    return u => { const x = clamp(u, 0, 1) * n, i = Math.min(n - 1, x | 0); return acc[i] + (acc[i + 1] - acc[i]) * (x - i); };
+  }
+  // Curvature eases in over the first aIn of an arc and out over the last aOut.
+  const curves = new Map();
+  const curve = (aIn, aOut) => { const k = aIn + '|' + aOut; if (!curves.has(k)) curves.set(k, cum(u => smooth(u / aIn) * smooth((1 - u) / aOut))); return curves.get(k); };
+  const eased = (deg, aIn = EASE, aOut = EASE) => u => deg * DEG * curve(aIn, aOut)(u);   // angle, read entering the arc
+  const holding = (deg, aIn = EASE, aOut = EASE) => u => deg * DEG * (1 - curve(aIn, aOut)(u)); // same angle, read leaving it
+  const arcLen = (deg, r, aIn = EASE, aOut = EASE) => Math.abs(deg) * DEG * r / (1 - (aIn + aOut) / 2);
+  const bankOf = deg => u => deg * DEG * smooth(u / EASE) * smooth((1 - u) / EASE);          // bank eases with the turn's curvature
+  const rise = (len, pitch) => { const n = 64; let y = 0, pm = pitch(0); for (let i = 0; i < n; i++) { const p1 = pitch((i + 1) / n); y += len / n * Math.sin(0.5 * (pm + p1)); pm = p1; } return y; };
+
+  // Each segment gets angle functions of u in 0..1, relative to the segment start (radians):
+  // pitch toward the horizon, turn about world up (bearing, positive turns right), bank about travel (positive drops the right side).
+  class Builder {
+    constructor(step, y) {
+      this.step = step; this.x = 0; this.y = y; this.z = 0; this.s = 0; this.psi = 0;
+      this.pts = [{ x: 0, y, z: 0, s: 0, psi: 0, phi: 0, bank: 0 }];
+      this.marks = {};
+    }
+    seg(len, fn = {}, name = '') {
+      const n = Math.max(1, Math.round(len / this.step)), h = len / n, p0 = this.psi, P = this, i0 = P.pts.length - 1;
+      const pitch = fn.pitch, turn = fn.turn, bank = fn.bank;
+      for (let i = 1; i <= n; i++) {
+        const u = i / n, um = (i - 0.5) / n, phi = pitch ? pitch(um) : 0, psi = p0 + (turn ? turn(um) : 0), c = Math.cos(phi);
+        P.x += h * c * Math.sin(psi); P.y += h * Math.sin(phi); P.z -= h * c * Math.cos(psi); P.s += h;
+        P.pts.push({ x: P.x, y: P.y, z: P.z, s: P.s, psi: p0 + (turn ? turn(u) : 0), phi: pitch ? pitch(u) : 0, bank: bank ? bank(u) : 0 });
+      }
+      P.psi = p0 + (turn ? turn(1) : 0);
+      if (name) (P.marks[name] || (P.marks[name] = [])).push([i0, P.pts.length - 1]);
+      return P;
+    }
+  }
+
+  // ---- element vocabulary (degrees, metres) ----
+  // Straight that eases down to a slope, holds it, and eases back to level at height y.
+  function slopeTo(b, y, deg, rIn, rOut, name, e = [EASE, EASE, EASE, EASE]) {
+    const d = deg * DEG, l1 = arcLen(deg, rIn, e[0], e[1]), l3 = arcLen(deg, rOut, e[2], e[3]);
+    const p1 = eased(deg, e[0], e[1]), p3 = holding(deg, e[2], e[3]);
+    const l2 = Math.max(0, (y - b.y - rise(l1, p1) - rise(l3, p3)) / Math.sin(d));
+    b.seg(l1, { pitch: p1 }, name); b.seg(l2, { pitch: () => d }, name); b.seg(l3, { pitch: p3 }, name);
+  }
+  // Banked turn, optionally changing height by exactly dy.
+  function turn(b, deg, r, bank, dy, name) {
+    const len = arcLen(deg, r), fn = { turn: eased(deg), bank: bankOf(bank) };
+    if (dy) {
+      let k = dy;
+      const prof = u => Math.atan(k * 30 * u * u * (1 - u) * (1 - u) / len);
+      for (let i = 0; i < 3; i++) k *= dy / rise(len, prof);
+      fn.pitch = prof;
+    }
+    b.seg(len, fn, name);
+  }
+  // Airtime hill: pitch swings up, over the crest and down, with eased curvature at both ends.
+  // An optional turn function steers the heading across it.
+  function hill(b, len, amp, name, turn) {
+    const a = amp * DEG, w = u => smooth(u / 0.3) * smooth((1 - u) / 0.3);
+    b.seg(len, { pitch: u => a * Math.sin(2 * Math.PI * u) * w(u), turn }, name);
+  }
+  // Vertical loop. The radius narrows from the entry to the top and widens again toward the exit, starting and
+  // ending a little wide so the curvature step is small. A gentle sideways heading bow, reversed while the train
+  // goes over the top and back after it, shifts the exit leg a few metres beside the entry leg: the swings happen
+  // around the vertical, where the train has no sideways speed and they cost no lateral force. The hill that
+  // follows eases the heading back onto the course.
+  function loop(b, rb, rt, skew, name) {
+    const N = 1024, tbl = new Float64Array(N + 1), W = 20 * DEG;
+    const r = p => p <= W ? 1.5 * rb - 0.5 * rb * p / W : p <= Math.PI ? rb + (rt - rb) * (p - W) / (Math.PI - W) : rt + (rb - rt) * (p - Math.PI) / (Math.PI - W);
+    for (let i = 1; i <= N; i++) { const p = 2 * Math.PI * i / N; tbl[i] = tbl[i - 1] + 0.5 * (r(p - 2 * Math.PI / N) + r(p)) * (2 * Math.PI / N); }
+    const len = tbl[N];
+    const pitch = u => { const x = clamp(u, 0, 1) * len; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tbl[m] < x) lo = m; else hi = m; } return 2 * Math.PI * (lo + (x - tbl[lo]) / (tbl[hi] - tbl[lo])) / N; };
+    b.seg(len, { pitch, turn: u => skew * DEG * (-smooth((pitch(u) / DEG - 65) / 50) + 2 * smooth((pitch(u) / DEG - 245) / 50)) }, name);
+  }
+
+  // Frames: carry an up vector along the path, relax it toward level where the track is upright, then bank.
+  function frames(pts, ds) {
+    const n = pts.length, F = new Float64Array(n * 3), U = new Float64Array(n * 3), R = new Float64Array(n * 3);
+    let bx = 0, by = 1, bz = 0, fx = 0, fy = 0, fz = -1;
+    // Rotate v about the unit axis a by ang (Rodrigues).
+    const rot = (vx, vy, vz, ax, ay, az, ang) => {
+      const c = Math.cos(ang), s = Math.sin(ang), d = (ax * vx + ay * vy + az * vz) * (1 - c);
+      return [vx * c + (ay * vz - az * vy) * s + ax * d, vy * c + (az * vx - ax * vz) * s + ay * d, vz * c + (ax * vy - ay * vx) * s + az * d];
+    };
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], cp = Math.cos(p.phi);
+      const fx1 = cp * Math.sin(p.psi), fy1 = Math.sin(p.phi), fz1 = -cp * Math.cos(p.psi);
+      if (i > 0) {
+        // Carry up with the rotation that takes the old travel vector to the new one.
+        const ax = fy * fz1 - fz * fy1, ay = fz * fx1 - fx * fz1, az = fx * fy1 - fy * fx1, sn = Math.hypot(ax, ay, az);
+        if (sn > 1e-9) [bx, by, bz] = rot(bx, by, bz, ax / sn, ay / sn, az / sn, Math.atan2(sn, fx * fx1 + fy * fy1 + fz * fz1));
+      }
+      fx = fx1; fy = fy1; fz = fz1;
+      // Leveled reference: world up projected off travel. Where the carried up vector agrees with it, relax toward it
+      // (this removes drift from turns); where the two oppose (inversions) or travel is vertical, leave the frame alone.
+      const upright = Math.hypot(fx, fz);
+      if (upright > 1e-4) {
+        const nx = -fy * fx / upright, ny = (1 - fy * fy) / upright, nz = -fy * fz / upright;
+        const gate = smooth((bx * nx + by * ny + bz * nz - 0.15) / 0.25) * smooth(upright / 0.25);
+        if (gate > 0) {
+          const a = Math.atan2(fx * (by * nz - bz * ny) + fy * (bz * nx - bx * nz) + fz * (bx * ny - by * nx), bx * nx + by * ny + bz * nz);
+          const k = 1 - Math.exp(-0.35 * gate * ds);
+          if (a !== 0) [bx, by, bz] = rot(bx, by, bz, fx, fy, fz, a * k);
+        }
+      }
+      // Right is travel crossed with up; bank rotates the pair about travel.
+      const rx = fy * bz - fz * by, ry = fz * bx - fx * bz, rz = fx * by - fy * bx, c = Math.cos(p.bank), s = Math.sin(p.bank);
+      F[i * 3] = fx; F[i * 3 + 1] = fy; F[i * 3 + 2] = fz;
+      U[i * 3] = bx * c + rx * s; U[i * 3 + 1] = by * c + ry * s; U[i * 3 + 2] = bz * c + rz * s;
+      R[i * 3] = rx * c - bx * s; R[i * 3 + 1] = ry * c - by * s; R[i * 3 + 2] = rz * c - bz * s;
+    }
+    return { F, U, R };
+  }
+
+  // Resample the dense path onto a uniform closed grid.
+  function resample(pts, fr, ds) {
+    const total = pts[pts.length - 1].s, n = Math.round(total / ds), h = total / n;
+    const pos = new Float32Array(n * 3), F = new Float32Array(n * 3), U = new Float32Array(n * 3), R = new Float32Array(n * 3);
+    const m = pts.length - 1; let j = 0;
+    for (let k = 0; k < n; k++) {
+      const s = k * h; while (j < m - 1 && pts[j + 1].s < s) j++;
+      const a = pts[j], b = pts[j + 1], t = clamp((s - a.s) / (b.s - a.s), 0, 1);
+      pos[k * 3] = a.x + (b.x - a.x) * t; pos[k * 3 + 1] = a.y + (b.y - a.y) * t; pos[k * 3 + 2] = a.z + (b.z - a.z) * t;
+      for (let c = 0; c < 3; c++) {
+        F[k * 3 + c] = fr.F[j * 3 + c] + (fr.F[j * 3 + 3 + c] - fr.F[j * 3 + c]) * t;
+        U[k * 3 + c] = fr.U[j * 3 + c] + (fr.U[j * 3 + 3 + c] - fr.U[j * 3 + c]) * t;
+        R[k * 3 + c] = fr.R[j * 3 + c] + (fr.R[j * 3 + 3 + c] - fr.R[j * 3 + c]) * t;
+      }
+    }
+    // Re-orthonormalize the interpolated frames.
+    for (let k = 0; k < n; k++) {
+      let fx = F[k * 3], fy = F[k * 3 + 1], fz = F[k * 3 + 2], l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l;
+      let ux = U[k * 3], uy = U[k * 3 + 1], uz = U[k * 3 + 2]; const d = ux * fx + uy * fy + uz * fz;
+      ux -= d * fx; uy -= d * fy; uz -= d * fz; l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l;
+      F[k * 3] = fx; F[k * 3 + 1] = fy; F[k * 3 + 2] = fz; U[k * 3] = ux; U[k * 3 + 1] = uy; U[k * 3 + 2] = uz;
+      R[k * 3] = fy * uz - fz * uy; R[k * 3 + 1] = fz * ux - fx * uz; R[k * 3 + 2] = fx * uy - fy * ux;
+    }
+    return { n, ds: h, length: total, pos, F, U, R };
+  }
+
+  // Steady-state speed over a lap (chain lift, trim and station brakes, station drive) and the g-force the rider feels.
+  function simulate(trk, zones, cfg) {
+    const { n, ds } = trk, F = trk.F, U = trk.U, R = trk.R;
+    const inZone = (z, s) => z && s >= z[0] && s < z[1];
+    const v = new Float32Array(n), gv = new Float32Array(n), gl = new Float32Array(n);
+    let vi = cfg.vStation;
+    for (let lap = 0; lap < 12; lap++) for (let i = 0; i < n; i++) {
+      const s = i * ds;
+      let a = -G * F[i * 3 + 1] - cfg.friction - cfg.drag * vi * vi;
+      if (inZone(zones.chain, s) && vi < cfg.vChain) a = Math.max(a, 1.5);
+      if ((inZone(zones.trim, s) && vi > cfg.vTrim) || (inZone(zones.brake, s) && vi > cfg.vBrake)) a = Math.min(a, -cfg.aBrake);
+      if (inZone(zones.station, s)) a = vi > cfg.vStation ? Math.min(a, -cfg.aBrake) : Math.max(a, 0.8);
+      vi = Math.sqrt(Math.max(vi * vi + 2 * a * ds, 0.25));
+      v[i] = vi;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = i === 0 ? n - 1 : i - 1, b = (i + 1) % n, k = v[i] * v[i] / (2 * ds);
+      const ax = k * (F[b * 3] - F[a * 3]), ay = k * (F[b * 3 + 1] - F[a * 3 + 1]), az = k * (F[b * 3 + 2] - F[a * 3 + 2]);
+      gv[i] = (ax * U[i * 3] + ay * U[i * 3 + 1] + az * U[i * 3 + 2]) / G + U[i * 3 + 1];
+      gl[i] = (ax * R[i * 3] + ay * R[i * 3 + 1] + az * R[i * 3 + 2]) / G + R[i * 3 + 1];
+    }
+    const time = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) time[i + 1] = time[i] + ds / v[i];
+    return { v, gv, gl, time, lapTime: time[n] };
+  }
+
+  // ---- the course ----
+  // A rounded rectangle around the lake: up the lift, the drop, loop and airtime hill along the north,
+  // the skim south over the water, the tunnel east, and the final turn back to the station.
+  const COURSE = {
+    y0: 6.5, liftAngle: 33, lift: 64, dip: 3.5, dipLen: 26, hang: 8,
+    dropY: 3.5, dropAngle: 75, rCrest: 10, rOut: 28,
+    bankNW: 67, rNW: 38, nwDy: 0, rb: 25, rt: 6.5, skew: 7, hillLen: 72, hillAmp: 24, bankSW: 61, bankSE: 63,
+    rSW: 42, skimY: 1.6, riseY: 6, skim: 186.592, rSE: 36,
+    hopLen: 45, hopAmp: 14, approach: 16.435, tunnel: 64, bankF: 52, rF: 28, brake: 35,
+  };
+  function build(C = COURSE, step = 0.25) {
+    const b = new Builder(step, C.y0);
+    b.seg(32, {}, 'station'); b.seg(8, {}, 'station');
+    b.seg(arcLen(C.liftAngle, 18), { pitch: eased(C.liftAngle) }, 'chain');
+    b.seg(C.lift, { pitch: () => C.liftAngle * DEG }, 'chain');
+    b.seg(arcLen(C.liftAngle, 14), { pitch: holding(C.liftAngle) }, 'chain');
+    const dipAmp = C.dip * Math.PI / (2 * C.dipLen);
+    b.seg(C.dipLen, { pitch: u => -dipAmp * Math.sin(Math.PI * u) }, 'predrop');
+    b.seg(C.hang, {}, 'hang');
+    // The drop: quick pull over the crest, long unwind through the pull-out.
+    slopeTo(b, C.dropY, -C.dropAngle, C.rCrest, C.rOut, 'drop', [0.12, 0.5, 0.15, 0.45]);
+    b.seg(6, {}, 'runout');
+    turn(b, -90, C.rNW, -C.bankNW, C.nwDy, 'turnNW');
+    b.seg(6, {}, 'loopIn');
+    loop(b, C.rb, C.rt, C.skew, 'loop');
+    b.seg(8, {}, 'loopOut');
+    hill(b, C.hillLen, C.hillAmp, 'hill', u => -C.skew * DEG * smooth(u / 0.6));
+    turn(b, -90, C.rSW, -C.bankSW, 0, 'turnSW');
+    slopeTo(b, C.skimY, -12, 40, 40, 'dive');
+    b.seg(C.skim, {}, 'skim');
+    slopeTo(b, C.riseY, 14, 40, 40, 'rise');
+    turn(b, -90, C.rSE, -C.bankSE, 0, 'turnSE');
+    b.seg(C.approach, {}, 'approach');
+    hill(b, C.hopLen, C.hopAmp, 'hop');
+    b.seg(C.tunnel, {}, 'tunnel');
+    b.seg(6, {}, 'trim');
+    turn(b, -90, C.rF, -C.bankF, C.y0 - b.y, 'finale');
+    b.seg(C.brake, {}, 'brake');
+    return b;
+  }
+  function finish(b) {
+    const fr = frames(b.pts, b.step), trk = resample(b.pts, fr, 0.25), last = b.pts[b.pts.length - 1];
+    const zones = {}, marks = {};
+    for (const [name, list] of Object.entries(b.marks)) marks[name] = [b.pts[list[0][0]].s, b.pts[list[list.length - 1][1]].s];
+    for (const k of ['chain', 'trim', 'brake', 'station']) zones[k] = marks[k];
+    const sim = simulate(trk, zones, { vChain: 7, vStation: 5.5, vTrim: 19.5, vBrake: 7.5, aBrake: 9, friction: 0.08, drag: 0.00035 });
+    return Object.assign({ marks, closure: [last.x, last.y - b.pts[0].y, last.z] }, trk, sim);
+  }
+  return { DEG, G, clamp, smooth, eased, holding, arcLen, bankOf, rise, Builder, slopeTo, turn, hill, loop, frames, resample, simulate, COURSE, build, finish };
+})();
+/*==TRACK-END==*/
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+// =====================================================================
+//  VESPER - an alpine dusk coaster, ridden first person.
+//  Everything is generated when the page loads: the circuit is integrated from a hand-authored
+//  element list (TrackKit, above), and the landscape, structures, train and sound are procedural.
+//  No models, textures or audio files are downloaded; the only network request is Three.js itself.
+// =====================================================================
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const FLAG = k => params.has(k);
+const NUM = (k, d) => params.has(k) ? Number(params.get(k)) : d;
+const DEG = Math.PI / 180;
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const damp = (rate, dt) => 1 - Math.exp(-rate * dt);          // frame-rate independent smoothing factor
+
+// Deterministic value noise, shared by the terrain, the placement of trees and the shader-free details.
+function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function noise2(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return hash2(ix, iy) * (1 - u) * (1 - v) + hash2(ix + 1, iy) * u * (1 - v) + hash2(ix, iy + 1) * (1 - u) * v + hash2(ix + 1, iy + 1) * u * v;
+}
+function fbm2(x, y, oct = 4) {
+  let a = 0.5, s = 0, n = 0;
+  for (let i = 0; i < oct; i++) { s += a * noise2(x, y); n += a; x = x * 2.03 + 19.1; y = y * 2.01 + 7.7; a *= 0.5; }
+  return s / n;
+}
+function ridged2(x, y, oct = 4) {
+  let a = 0.5, s = 0, n = 0;
+  for (let i = 0; i < oct; i++) { let r = 1 - Math.abs(noise2(x, y) * 2 - 1); r *= r; s += a * r; n += a; x = x * 2.1 + 11.3; y = y * 2.07 + 3.1; a *= 0.5; }
+  return s / n;
+}
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const srgb = hex => new THREE.Color(hex);
+
+// ------------------------------------------------------------------ renderer and scene
+const canvas = $('view');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  if (!renderer.getContext()) throw new Error('no context');
+} catch (err) {
+  throw new Error('WebGL 2 is not available in this browser, so the ride cannot be drawn.');
+}
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = NUM('exposure', 1.0);
+renderer.shadowMap.enabled = !FLAG('noshadow');
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const MAX_PIXELS = 2.6e6;                                      // resolution ceiling before the adaptive scaler kicks in
+const RATIO_CAP = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / Math.max(innerWidth * innerHeight, 1)));
+let pixelRatio = FLAG('ratio') ? NUM('ratio', 1) : RATIO_CAP;
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.28, 7200);
+
+// The circuit: heartline path, frames, steady-state speed, g-forces and lap time.
+const T = TrackKit.finish(TrackKit.build());
+const MARK = T.marks;
+const inRange = (name, s, pad = 0) => { const r = MARK[name]; return s >= r[0] - pad && s <= r[1] + pad; };
+
+// ------------------------------------------------------------------ sun, sky and haze
+// The sun hangs low in the west-north-west, so the light is warm, the shadows are long and the lake
+// between the hills catches the afterglow. One sky function shades the dome, the water and the
+// environment map that lights every reflective surface.
+const SUN_BEARING = 278 * DEG, SUN_ELEV = 13 * DEG;
+const sunDir = new THREE.Vector3(Math.cos(SUN_ELEV) * Math.sin(SUN_BEARING), Math.sin(SUN_ELEV), -Math.cos(SUN_ELEV) * Math.cos(SUN_BEARING)).normalize();
+const PALETTE = {
+  zenith: srgb(0x2b4588), mid: srgb(0x8b8cbe), horizon: srgb(0xdcc9bd), warm: srgb(0xff9a4e), glow: srgb(0xffb070), ground: srgb(0x8f8588),
+  cloudLit: srgb(0xffb48c), cloudShade: srgb(0x6b6388), haze: srgb(0xdcb9a2), hazeDark: srgb(0x0b0a0d),
+};
+
+const SKY_COMMON = /* glsl */`
+  uniform vec3 sunDir;
+  uniform vec3 cZenith, cMid, cHorizon, cWarm, cGlow, cGround;
+  float skyHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float skyNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x), mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float skyFbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * skyNoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+  // 1 when looking toward the sun's azimuth, 0 when looking away from it.
+  float skyToward(vec3 d) { return dot(normalize(d.xz + vec2(1e-5)), normalize(sunDir.xz)) * 0.5 + 0.5; }
+  // Clear-sky colour along a direction, without clouds or stars.
+  vec3 skyColor(vec3 d) {
+    float h = max(d.y, 0.0), toward = skyToward(d);
+    vec3 col = mix(cHorizon, cMid, smoothstep(0.0, 0.17, h));
+    col = mix(col, cZenith, smoothstep(0.10, 0.66, h));
+    float cosA = dot(d, sunDir), m = max(cosA, 0.0);
+    // the band of afterglow that hugs the horizon on the sun's side
+    col = mix(col, cWarm, exp(-h * 7.5) * (0.18 + 0.82 * pow(toward, 4.0)));
+    col += cGlow * (pow(m, 48.0) * 1.5 + pow(m, 9.0) * 0.42 + pow(m, 2.0) * 0.15) * (1.0 - 0.55 * smoothstep(0.0, 0.5, h));
+    col = mix(col, cGround * (0.55 + 0.45 * pow(toward, 2.0)), smoothstep(0.0, -0.08, d.y));
+    return col;
+  }
+  float skyStars(vec3 d, float time) {
+    vec2 sp = vec2(atan(d.z, d.x) * 46.0, d.y * 150.0), ip = floor(sp), fp = fract(sp);
+    float r1 = skyHash(ip), r2 = skyHash(ip + 13.7);
+    float twinkle = 0.6 + 0.4 * sin(time * (0.7 + r1 * 2.2) + r2 * 6.28);
+    return smoothstep(0.11, 0.0, length(fp - vec2(r1, r2))) * step(0.78, skyHash(ip + 5.1)) * twinkle;
+  }
+`;
+
+function buildSky() {
+  const uniforms = {
+    sunDir: { value: sunDir }, time: { value: 0 }, cover: { value: NUM('clouds', 0.5) },
+    cZenith: { value: PALETTE.zenith }, cMid: { value: PALETTE.mid }, cHorizon: { value: PALETTE.horizon }, cWarm: { value: PALETTE.warm },
+    cGlow: { value: PALETTE.glow }, cGround: { value: PALETTE.ground }, cCloudLit: { value: PALETTE.cloudLit }, cCloudShade: { value: PALETTE.cloudShade },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    vertexShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vDir = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float time, cover;
+      uniform vec3 cCloudLit, cCloudShade;
+      varying vec3 vDir;
+      ${SKY_COMMON}
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 col = skyColor(d);
+        float toward = skyToward(d), cloud = 0.0;
+        // High streaks of cloud, lit from below on the sun's side.
+        if (d.y > 0.0) {
+          vec2 uv = d.xz / (d.y + 0.11) * vec2(0.75, 1.6) + vec2(time * 0.0022, time * 0.0009);
+          float q = skyFbm(uv);
+          float dens = smoothstep(0.66 - cover * 0.2, 0.9 - cover * 0.2, q) * (1.0 - smoothstep(0.012, 0.07, d.y));
+          float back = clamp(1.0 - (skyFbm(uv * 1.9 + normalize(sunDir.xz) * 0.55) - q) * 5.0, 0.0, 1.0);
+          vec3 tint = mix(cCloudShade, cCloudLit, back * (0.25 + 0.75 * pow(toward, 3.0)));
+          col = mix(col, tint, dens * (1.0 - 0.5 * smoothstep(0.4, 0.95, d.y)) * 0.9);
+          cloud = dens;
+        }
+        // Stars come out overhead while the west is still bright.
+        col += vec3(0.82, 0.88, 1.0) * skyStars(d, time) * 2.4 * smoothstep(0.14, 0.6, d.y) * (1.0 - 0.9 * pow(toward, 3.0)) * (1.0 - cloud);
+        // The disc itself, far brighter than the sky so the tone mapper bleaches it to white.
+        col += vec3(1.0, 0.84, 0.62) * smoothstep(0.99972, 0.99980, dot(d, sunDir)) * 46.0 * (1.0 - cloud * 0.85);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <dithering_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(5000, 64, 40), material);
+  mesh.renderOrder = -1000; mesh.frustumCulled = false;
+  scene.add(mesh);
+  // One-shot image based lighting from the same sky, so rails, paint and water reflect what is actually up there.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const probe = new THREE.Mesh(mesh.geometry, material);
+  probe.frustumCulled = false;
+  envScene.add(probe);
+  const env = pmrem.fromScene(envScene, 0, 1, 10000);
+  scene.environment = env.texture;
+  scene.environmentIntensity = NUM('env', 0.9);
+  pmrem.dispose();
+  return { mesh, uniforms };
+}
+
+// Directional haze: three's fog is patched once so every material blends toward a horizon colour that
+// turns warm toward the sun and cool away from it, exactly like the sky does.
+function patchFog() {
+  const h = sunDir.clone().setY(0).normalize();
+  THREE.ShaderChunk.fog_pars_vertex = /* glsl */`
+#ifdef USE_FOG
+  varying float vFogDepth;
+  varying vec3 vFogWorld;
+#endif`;
+  THREE.ShaderChunk.fog_vertex = /* glsl */`
+#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  vec4 fogWorld4 = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    fogWorld4 = instanceMatrix * fogWorld4;
+  #endif
+  vFogWorld = ( modelMatrix * fogWorld4 ).xyz;
+#endif`;
+  THREE.ShaderChunk.fog_pars_fragment = /* glsl */`
+#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying vec3 vFogWorld;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+#endif`;
+  THREE.ShaderChunk.fog_fragment = /* glsl */`
+#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  float fogT = dot( normalize( vFogWorld.xz - cameraPosition.xz + vec2( 1e-5 ) ), vec2( ${h.x.toFixed(6)}, ${h.z.toFixed(6)} ) ) * 0.5 + 0.5;
+  fogT *= fogT;
+  vec3 fogTint = fogColor * ( 0.80 + 0.24 * fogT ) * mix( vec3( 0.94, 0.975, 1.06 ), vec3( 1.05, 1.0, 0.94 ), fogT );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint, fogFactor );
+#endif`;
+}
+
+function buildLights() {
+  patchFog();
+  const fog = new THREE.FogExp2(PALETTE.haze.clone(), NUM('fog', 0.00092));
+  scene.fog = fog;
+  const sun = new THREE.DirectionalLight(0xffb27a, 3.3);
+  sun.castShadow = renderer.shadowMap.enabled;
+  sun.shadow.mapSize.set(2048, 2048);
+  const ext = 150;
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 1400 });
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.45;
+  scene.add(sun, sun.target);
+  const fill = new THREE.HemisphereLight(0x8a9ad0, 0x6a5744, 0.85);
+  scene.add(fill);
+  return { fog, sun, fill, ext, haze: PALETTE.haze.clone(), dark: PALETTE.hazeDark.clone(), density: fog.density, sunLevel: sun.intensity, fillLevel: fill.intensity };
+}
+
+// The shadow frustum travels with the rider, snapped to whole texels so edges do not crawl.
+function followSun(L, focus) {
+  const texel = 2 * L.ext / 2048, k = 1 / texel;
+  L.sun.target.position.set(Math.round(focus.x * k) * texel, Math.max(0, Math.round(focus.y * k) * texel), Math.round(focus.z * k) * texel);
+  L.sun.position.copy(L.sun.target.position).addScaledVector(sunDir, 600);
+}
+
+// ------------------------------------------------------------------ ground, lake, forest
+// A heightfield shaped by hand around the circuit: meadow in the park, a lake basin under the skim,
+// a ridge under the lift, and a ring of ridged mountains beyond, kept low toward the sun so it can set.
+const PARK = { x: -104, z: -97 }, LAKE = { x: -256, z: -96, rx: 128, rz: 168 };
+const HILL = { x: -72, z: 69, rx: 62, rz: 57, h: 41 };                 // the tunnel hill
+
+function terrainRaw(x, z) {
+  const r = Math.hypot(x - PARK.x, z - PARK.z);
+  let h = 2.2 + 2.0 * (fbm2(x * 0.011, z * 0.011, 3) - 0.5) * 2 + 3.2 * (fbm2(x * 0.0032 + 5.3, z * 0.0032 + 1.7, 3) - 0.5) * 2 * smoothstep(120, 420, r);
+  const wob = 1 + 0.16 * (fbm2(x * 0.008 + 3, z * 0.008 + 9, 2) - 0.5) * 2;
+  const ld = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) * wob;
+  h -= 10 * (1 - smoothstep(0.62, 1.0, ld));
+  h += 7.5 * Math.exp(-((x / 26) ** 2 + ((z + 96) / 46) ** 2));          // the ridge the lift climbs
+  h -= 1.3 * Math.exp(-((x / 48) ** 2 + ((z + 185) / 62) ** 2));          // low meadow where the drop lands
+  const far = smoothstep(430, 1400, r);
+  if (far > 0) {
+    const ridge = ridged2(x * 0.00125 + 3.1, z * 0.00125 + 8.7, 4);
+    const bear = Math.atan2(x - PARK.x, -(z - PARK.z)), gap = Math.atan2(Math.sin(bear - SUN_BEARING), Math.cos(bear - SUN_BEARING));
+    const low = 1 - 0.9 * Math.exp(-(gap / 0.55) ** 2);                   // a gap in the ridge line where the sun goes down
+    h += far * (130 + 560 * ridge * ridge) * low * (0.75 + 0.5 * fbm2(x * 0.0004 + 2, z * 0.0004, 2));
+  }
+  return h;
+}
+
+// Track samples on a coarse grid, so the ground and the planting know where the rails run.
+const HASH_CELL = 12, trackHash = new Map();
+for (let i = 0; i < T.n; i += 4) {
+  const key = (Math.floor(T.pos[i * 3] / HASH_CELL) << 16) ^ (Math.floor(T.pos[i * 3 + 2] / HASH_CELL) & 0xffff);
+  (trackHash.get(key) || trackHash.set(key, []).get(key)).push(i);
+}
+function forTrackNear(x, z, radius, fn) {
+  const cx = Math.floor(x / HASH_CELL), cz = Math.floor(z / HASH_CELL), span = Math.ceil(radius / HASH_CELL);
+  for (let ix = cx - span; ix <= cx + span; ix++) for (let iz = cz - span; iz <= cz + span; iz++) {
+    const cell = trackHash.get((ix << 16) ^ (iz & 0xffff));
+    if (cell) for (const i of cell) fn(T.pos[i * 3], T.pos[i * 3 + 2], T.pos[i * 3 + 1], i * T.ds);
+  }
+}
+// Height of the walkable ground: the raw shape, kept clear of the track (and of the tunnel bore).
+function groundH(x, z) {
+  let cap = Infinity;
+  forTrackNear(x, z, 16, (px, pz, py, s) => {
+    const d = Math.hypot(x - px, z - pz), tunnel = inRange('tunnel', s, 15);
+    if (d < 16) cap = Math.min(cap, py - (tunnel ? 7.6 : 2.4) + Math.max(0, d - (tunnel ? 6.5 : 5.5)) * (tunnel ? 1.2 : 0.6));
+  });
+  return Math.min(terrainRaw(x, z), cap);
+}
+function hillH(x, z) {
+  const a = Math.atan2(z - HILL.z, x - HILL.x), w = 1 + 0.22 * (fbm2(Math.cos(a) * 2.2 + 9, Math.sin(a) * 2.2 + 4, 2) - 0.5) * 2;
+  const r = Math.hypot((x - HILL.x) / HILL.rx, (z - HILL.z) / HILL.rz) * w;
+  return r < 1 ? -1 + HILL.h * Math.pow(1 - r * r, 1.25) * (0.9 + 0.2 * fbm2(x * 0.05, z * 0.05, 2)) : -9;
+}
+
+const GROUND = {
+  meadow: srgb(0x6d8446), meadowDry: srgb(0x9a9350), forest: srgb(0x425a30), shore: srgb(0xb3a483), rock: srgb(0x746c62), scree: srgb(0x8f877b),
+  snow: srgb(0xeef1f6), bed: srgb(0x2c3a2c),
+};
+const tmpColor = new THREE.Color(), tmpColor2 = new THREE.Color();
+function groundColor(y, ny, x, z, out) {
+  const n = fbm2(x * 0.03 + 7, z * 0.03, 2), broad = fbm2(x * 0.0045 + 40, z * 0.0045 + 3, 2);
+  out.copy(GROUND.meadow).lerp(GROUND.meadowDry, smoothstep(0.42, 0.66, n));
+  out.lerp(GROUND.forest, smoothstep(0.56, 0.72, broad));
+  out.lerp(GROUND.shore, 1 - smoothstep(0.3, 1.5, y));
+  out.lerp(GROUND.bed, 1 - smoothstep(-0.9, 0.1, y));
+  out.lerp(GROUND.rock, 1 - smoothstep(0.62, 0.86, ny));
+  out.lerp(GROUND.scree, smoothstep(170, 300, y + (n - 0.5) * 90));
+  out.lerp(GROUND.snow, smoothstep(330, 470, y + (n - 0.5) * 140) * smoothstep(0.5, 0.8, ny));
+  out.multiplyScalar(0.9 + 0.2 * n);
+}
+
+// A tiled grain so near ground is not flat colour between vertices.
+function detailTexture() {
+  const size = 256, data = new Uint8Array(size * size * 4), small = 32, low = new Float32Array(small * small);
+  for (let i = 0; i < low.length; i++) low[i] = hash2(i * 0.37, i * 0.11);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const a = x / size * small, b = y / size * small, ix = Math.floor(a), iy = Math.floor(b), fx = a - ix, fy = b - iy;
+    const l0 = low[(iy % small) * small + ix % small], l1 = low[(iy % small) * small + (ix + 1) % small], l2 = low[((iy + 1) % small) * small + ix % small], l3 = low[((iy + 1) % small) * small + (ix + 1) % small];
+    const fine = hash2(x * 1.3, y * 2.7), v = 150 + 70 * (l0 * (1 - fx) * (1 - fy) + l1 * fx * (1 - fy) + l2 * (1 - fx) * fy + l3 * fx * fy) + 45 * (fine - 0.5);
+    const k = (y * size + x) * 4; data[k] = data[k + 1] = data[k + 2] = v; data[k + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
+  return tex;
+}
+
+function buildTerrain() {
+  const SEG = 480, rings = [];
+  for (let r = 2.5; r < 300; r += 5) rings.push(r);
+  for (let r = 300; r < 6400; r *= 1.032) rings.push(r);
+  const count = rings.length * SEG, pos = new Float32Array(count * 3), uv = new Float32Array(count * 2), idx = new Uint32Array((rings.length - 1) * SEG * 6);
+  for (let i = 0; i < rings.length; i++) for (let j = 0; j < SEG; j++) {
+    const a = j / SEG * Math.PI * 2, x = PARK.x + Math.cos(a) * rings[i], z = PARK.z + Math.sin(a) * rings[i], k = i * SEG + j;
+    pos[k * 3] = x; pos[k * 3 + 1] = groundH(x, z); pos[k * 3 + 2] = z; uv[k * 2] = x / 26; uv[k * 2 + 1] = z / 26;
+  }
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < SEG; j++) {
+    const a = i * SEG + j, b = i * SEG + (j + 1) % SEG, c = a + SEG, d = b + SEG, k = (i * SEG + j) * 6;
+    idx[k] = a; idx[k + 1] = c; idx[k + 2] = d; idx[k + 3] = a; idx[k + 4] = d; idx[k + 5] = b;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  const nor = geo.attributes.normal.array, col = new Float32Array(count * 3);
+  for (let k = 0; k < count; k++) { groundColor(pos[k * 3 + 1], nor[k * 3 + 1], pos[k * 3], pos[k * 3 + 2], tmpColor); col[k * 3] = tmpColor.r; col[k * 3 + 1] = tmpColor.g; col[k * 3 + 2] = tmpColor.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: detailTexture(), roughness: 0.96, metalness: 0 });
+  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.frustumCulled = false;
+  scene.add(mesh);
+}
+
+// The tunnel hill: a wooded dome with its own mesh, so the bore can be hollow underneath it.
+function buildHill() {
+  const R = 64, SEG = 160, pos = [], uv = [], idx = [];
+  pos.push(HILL.x, hillH(HILL.x, HILL.z), HILL.z); uv.push(HILL.x / 26, HILL.z / 26);
+  for (let i = 1; i <= R; i++) for (let j = 0; j < SEG; j++) {
+    const a = j / SEG * Math.PI * 2, r = 1.16 * i / R, x = HILL.x + Math.cos(a) * HILL.rx * 1.12 * r, z = HILL.z + Math.sin(a) * HILL.rz * 1.12 * r;
+    pos.push(x, hillH(x, z), z); uv.push(x / 26, z / 26);
+  }
+  for (let j = 0; j < SEG; j++) idx.push(0, 1 + j, 1 + (j + 1) % SEG);
+  for (let i = 1; i < R; i++) for (let j = 0; j < SEG; j++) {
+    const a = 1 + (i - 1) * SEG + j, b = 1 + (i - 1) * SEG + (j + 1) % SEG, c = a + SEG, d = b + SEG;
+    idx.push(a, d, c, a, b, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const nor = geo.attributes.normal.array, col = new Float32Array(pos.length);
+  for (let k = 0; k < pos.length / 3; k++) { groundColor(pos[k * 3 + 1] + 26, nor[k * 3 + 1], pos[k * 3], pos[k * 3 + 2], tmpColor); col[k * 3] = tmpColor.r; col[k * 3 + 1] = tmpColor.g; col[k * 3 + 2] = tmpColor.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: detailTexture(), roughness: 0.96, metalness: 0 }));
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+// The lake: one plane wherever the ground dips below zero. It mirrors the sky function and breaks the
+// reflection with slow ripples, so the sun's path glitters without rendering a second pass.
+function buildWater(skyUniforms) {
+  const geo = new THREE.PlaneGeometry(7200, 7200, 1, 1); geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    fog: true,
+    uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), {
+      time: skyUniforms.time, sunDir: skyUniforms.sunDir, cZenith: skyUniforms.cZenith, cMid: skyUniforms.cMid, cHorizon: skyUniforms.cHorizon,
+      cWarm: skyUniforms.cWarm, cGlow: skyUniforms.cGlow, cGround: skyUniforms.cGround, cDeep: { value: srgb(0x122a36) },
+    }),
+    vertexShader: /* glsl */`
+      varying vec3 vWorld;
+      #include <fog_pars_vertex>
+      void main() {
+        vWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
+        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float time;
+      uniform vec3 cDeep;
+      varying vec3 vWorld;
+      #include <fog_pars_fragment>
+      ${SKY_COMMON}
+      vec2 wave(vec2 p, vec2 k, float w, float amp) { return k * (amp * cos( dot( k, p ) + w * time )); }
+      void main() {
+        vec3 toEye = cameraPosition - vWorld;
+        float dist = length(toEye); toEye /= dist;
+        float nearFade = exp( - dist / 220.0 ), farFade = exp( - dist / 60.0 );
+        vec2 p = vWorld.xz, g = vec2( 0.0 );
+        g += wave( p, vec2( 0.19, 0.07 ), 0.85, 0.085 ) + wave( p, vec2( -0.05, 0.16 ), -0.62, 0.07 );
+        g += ( wave( p, vec2( 0.47, -0.36 ), 1.5, 0.022 ) + wave( p, vec2( 0.21, 0.52 ), -1.15, 0.02 ) ) * nearFade;
+        g += ( wave( p, vec2( 1.31, 0.94 ), -2.1, 0.0055 ) + wave( p, vec2( -0.83, 1.22 ), 1.9, 0.005 ) ) * farFade;
+        vec3 n = normalize( vec3( -g.x, 1.0, -g.y ) );
+        vec3 refl = reflect( -toEye, n ); refl.y = abs( refl.y ) + 0.012;
+        float fresnel = 0.025 + 0.975 * pow( 1.0 - max( dot( n, toEye ), 0.0 ), 5.0 );
+        vec3 col = mix( cDeep * ( 0.75 + 0.6 * max( dot( n, sunDir ), 0.0 ) ), skyColor( normalize( refl ) ), fresnel );
+        vec3 halfV = normalize( sunDir + toEye );
+        float align = max( dot( n, halfV ), 0.0 );
+        col += vec3( 1.0, 0.82, 0.6 ) * ( pow( align, 900.0 ) * 5.0 + pow( align, 90.0 ) * 0.5 ) * ( 0.3 + 0.7 * nearFade );
+        gl_FragColor = vec4( col, 1.0 );
+        #include <fog_fragment>
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat); mesh.position.set(LAKE.x, 0, LAKE.z); mesh.frustumCulled = false;
+  scene.add(mesh);
+}
+
+// Flat-shaded primitive builder for the small procedural meshes (trees, train, buildings).
+class GeoBuilder {
+  constructor() { this.p = []; this.n = []; this.c = []; this.idx = []; }
+  vert(x, y, z, nx, ny, nz, col) {
+    const i = this.p.length / 3;
+    this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b);
+    return i;
+  }
+  // One flat triangle; its normal is derived from the corners, wound counter-clockwise seen from outside.
+  tri(a, b, c, col) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    this.idx.push(this.vert(a[0], a[1], a[2], nx, ny, nz, col), this.vert(b[0], b[1], b[2], nx, ny, nz, col), this.vert(c[0], c[1], c[2], nx, ny, nz, col));
+  }
+  quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
+  box(cx, cy, cz, sx, sy, sz, col) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    this.quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], col);       // top
+    this.quad([x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], col);       // bottom
+    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col);       // front (+z)
+    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);       // back
+    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col);       // right
+    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);       // left
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setIndex(this.idx);
+    return g;
+  }
+}
+
+const windUniform = { value: 0 };
+function pineGeometry() {
+  const g = new GeoBuilder(), bark = srgb(0x4a3628), tiers = [[1.75, 1.2, 3.4], [1.38, 3.1, 3.1], [0.98, 4.9, 2.8]], S = 7;
+  for (let i = 0; i < 5; i++) {                                                   // trunk
+    const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
+    g.quad([Math.cos(a) * 0.26, -0.2, Math.sin(a) * 0.26], [Math.cos(b) * 0.26, -0.2, Math.sin(b) * 0.26], [Math.cos(b) * 0.17, 2.6, Math.sin(b) * 0.17], [Math.cos(a) * 0.17, 2.6, Math.sin(a) * 0.17], bark);
+  }
+  tiers.forEach(([radius, base, height], t) => {
+    const col = tmpColor.copy(srgb(0x2a4a33)).multiplyScalar(0.82 + t * 0.14);
+    for (let i = 0; i < S; i++) {
+      const a = i / S * Math.PI * 2 + t * 0.2, b = (i + 1) / S * Math.PI * 2 + t * 0.2;
+      g.tri([Math.cos(a) * radius, base, Math.sin(a) * radius], [Math.cos(b) * radius, base, Math.sin(b) * radius], [0, base + height, 0], col);
+    }
+  });
+  return g.build();
+}
+
+function buildForest(count) {
+  const geo = pineGeometry();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uWind = windUniform;
+    shader.vertexShader = 'uniform float uWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */`
+      #include <begin_vertex>
+      float sway = pow( max( position.y, 0.0 ) / 7.7, 1.6 ) * 0.11;
+      float phase = dot( instanceMatrix[3].xz, vec2( 0.05, 0.07 ) );
+      transformed.x += sway * sin( uWind * 1.3 + phase );
+      transformed.z += sway * 0.6 * sin( uWind * 1.7 + phase * 1.3 );`);
+  };
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  const rand = mulberry32(1337), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  const green = new THREE.Color(), gold = srgb(0xc99a2e), rust = srgb(0xa8641f);
+  let placed = 0;
+  const put = (x, z, y) => {
+    if (placed >= count) return;
+    const s = 0.75 + rand() * 0.7, tall = 0.9 + rand() * 0.35;
+    p.set(x, y, z); q.setFromAxisAngle(up, rand() * Math.PI * 2); sc.set(s, s * tall, s);
+    m.compose(p, q, sc); mesh.setMatrixAt(placed, m);
+    const roll = rand();
+    mesh.setColorAt(placed, roll < 0.07 ? (roll < 0.035 ? gold : rust) : green.setHSL(0.33 + (rand() - 0.5) * 0.05, 0.32 + rand() * 0.2, 0.5 + (rand() - 0.5) * 0.14));
+    placed++;
+  };
+  const free = (x, z, y, s) => {                                     // trees stand clear of the rails, the station and the water
+    if (y < 0.7 || y > 250) return false;
+    let ok = true;
+    forTrackNear(x, z, 15, (px, pz, py, ss) => {
+      const d = Math.hypot(x - px, z - pz);
+      if (d < 4.5 || (d < 15 && y + 9.6 * s > py - 2.6) || (d < 17 && (inRange('station', ss, 4) || inRange('brake', ss, 4) || inRange('approach', ss, 30)))) ok = false;
+    });
+    return ok;
+  };
+  for (let tries = 0; tries < count * 9 && placed < count; tries++) {
+    // Dense stands near the circuit, thinning into the hills.
+    const a = rand() * Math.PI * 2, r = 18 + 1150 * Math.pow(rand(), 1.75), x = PARK.x + Math.cos(a) * r, z = PARK.z + Math.sin(a) * r;
+    const dens = fbm2(x * 0.006 + 21, z * 0.006 + 8, 3);
+    if (rand() > 0.18 + 1.25 * (dens - 0.28) + 0.35 * (1 - smoothstep(150, 520, r))) continue;
+    const y = groundH(x, z), slope = Math.abs(groundH(x + 2, z) - y) + Math.abs(groundH(x, z + 2) - y);
+    if (slope > 2.3) continue;
+    if (free(x, z, y, 1.45)) put(x, z, y - 0.15);
+  }
+  // A few larches on the tunnel hill.
+  for (let tries = 0; tries < 900 && placed < count; tries++) {
+    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.8, x = HILL.x + Math.cos(a) * HILL.rx * r, z = HILL.z + Math.sin(a) * HILL.rz * r, y = hillH(x, z);
+    if (y < 1) continue;
+    p.set(x, y - 0.2, z); const s = 0.8 + rand() * 0.7; sc.set(s, s * (0.9 + rand() * 0.35), s);
+    q.setFromAxisAngle(up, rand() * Math.PI * 2); m.compose(p, q, sc); mesh.setMatrixAt(placed, m);
+    mesh.setColorAt(placed, rand() < 0.3 ? gold : green.setHSL(0.33, 0.4, 0.5)); placed++;
+  }
+  mesh.count = placed;
+  mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+  scene.add(mesh);
+  return mesh;
+}
+
+
+
+
+
+
+
+
+
+
+
+// ------------------------------------------------------------------ start-up (temporary preview)
+function boot() {
+  const sky = buildSky(), L = buildLights();
+  const t0 = performance.now();
+  buildTerrain(); buildHill(); buildWater(sky.uniforms);
+  const forest = buildForest(NUM('trees', 7000));
+  const buildMs = performance.now() - t0;
+  const at = (params.get('at') || '0,50,-120').split(',').map(Number), to = (params.get('look') || '-1,0.1,-0.3').split(',').map(Number);
+  camera.position.fromArray(at); camera.lookAt(new THREE.Vector3().fromArray(to).add(camera.position));
+  renderer.render(scene, camera);
+  window.__pageInfo = JSON.stringify({ buildMs: Math.round(buildMs), trees: forest.count, calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
+  window.__ride = { seek() {}, state: () => ({}) };
+  return true;
+}
+try { if (boot()) window.__pageState = 'ready'; } catch (e) { window.__pageError = String(e && e.stack || e); window.__pageState = 'error'; }
+</script>
+</body>
+</html>

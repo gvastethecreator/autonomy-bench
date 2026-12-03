@@ -13,6 +13,8 @@ const THINKING_SUFFIXES = [
 // Public release dates, not benchmark run dates. Reasoning variants share the base release.
 const MODEL_RELEASE_DATES = {
   // https://www.anthropic.com/news/models
+  // https://www.anthropic.com/claude/fable
+  'claude-fable-5-2': '2026-11-09',
   'claude-haiku-5-5': '2026-10-07',
   'claude-sonnet-5-5': '2026-09-28',
   'claude-opus-5-5': '2026-09-22',
@@ -21,6 +23,9 @@ const MODEL_RELEASE_DATES = {
   'claude-fable-5': '2026-06-09',
   'sonnet-4.6': '2026-02-17',
   'opus-4.6': '2026-02-05',
+  // https://learn.chatgpt.com/docs/whats-new/gpt-62-astra-sol
+  'gpt-6.2-astra': '2026-11-17',
+  'gpt-6.2-sol': '2026-11-17',
   // https://developers.openai.com/api/docs/changelog
   'gpt-6.1-terra': '2026-10-26',
   'gpt-6.1-sol': '2026-09-29',
@@ -32,6 +37,10 @@ const MODEL_RELEASE_DATES = {
   'gpt-5.6-luna': '2026-07-09',
   // https://openai.com/index/introducing-gpt-5-3-codex-spark/
   'gpt-5.3-codex-spark': '2026-02-12',
+  // https://blog.google/innovation-and-ai/models-and-research/gemini-models/
+  'gemini-4-neon': '2026-11-18',
+  // https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-hydrogen/
+  'gemini-4-hydrogen': '2026-11-12',
   // https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/
   'gemini-4-carbon': '2026-11-10',
   // https://blog.google/innovation-and-ai/models-and-research/gemini-models/3-8-flash-and-3-8-flash-cyber/
@@ -54,6 +63,8 @@ const MODEL_RELEASE_DATES = {
   'deepseek-v4-flash': '2026-04-24',
   // https://z.ai/blog/glm-5.3
   'glm-5.3': '2026-08-14',
+  // https://z.ai/blog/glm-5.4
+  'glm-5.4': '2026-11-23',
   // https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
   'kimi-k3': '2026-07-22',
   // https://huggingface.co/Qwen/Qwen3.8-27B/blob/69b8fb76efeb85fb50c5109cfcea2f83d1e767ef/README.md
@@ -61,6 +72,12 @@ const MODEL_RELEASE_DATES = {
   // https://ai.meta.com/research/
   'muse-spark-1.3': '2026-09-02',
   'muse-spark-1.2-free': '2026-08-05',
+  // https://www.tencent.com/en-us/articles/2202386.html
+  hy3: '2026-07-06',
+  // https://ornith.ai/ornith_1_5.html
+  'ornith-1.5-35b': '2026-08-19',
+  // https://openrouter.ai/stealth/ox-alpha
+  'ox-alpha-free': '2026-08-20',
 };
 
 export function modelReleaseDate(id) {
