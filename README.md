@@ -8,7 +8,7 @@ Live gallery: [benchmark.gvaste.dev](https://benchmark.gvaste.dev).
 
 ## Quick start
 
-Requires [Vite+](https://viteplus.dev) (`vp`) and `pnpm@12.0.0`.
+Requires [Vite+](https://viteplus.dev) (`vp`) and `pnpm@12.26.0`.
 
 ```powershell
 vp install

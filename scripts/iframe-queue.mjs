@@ -8,6 +8,12 @@ export function isHotIframeSrc(src) {
   return Boolean(value) && value !== IFRAME_BLANK_SRC;
 }
 
+export function thumbSrcFromTake(src) {
+  const value = String(src || '').trim();
+  if (!value.endsWith('index.html')) return '';
+  return value.slice(0, -'index.html'.length) + 'thumb.jpg';
+}
+
 export function pickLiveIframes(items, budget = IFRAME_LIVE_BUDGET) {
   const cap = Math.max(0, Number(budget) || 0);
   return items

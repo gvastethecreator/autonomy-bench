@@ -15,3 +15,17 @@ Toolchain: Vite+ (`vp`). Keep the declared package manager. Do not rewrite froze
 - Record only observable provenance. Unknown stays `not captured`.
 - Measure generation time (`startedAt`, `completedAt`, `durationMs`) and token spend (`tokenUsage`) from the harness or CLI. Do not invent those numbers.
 - Preserve unrelated dirty-tree changes.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues and the linked GitHub Project hold live state. `.scratch/` holds synchronized local mirrors. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+`bug` and `enhancement` for category. `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix` for triage. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single context. See `docs/agents/domain.md`.

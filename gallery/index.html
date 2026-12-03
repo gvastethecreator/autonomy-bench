@@ -662,6 +662,19 @@
       border: 0;
       background: #0a0a0a;
     }
+    .port-poster .take-thumb,
+    .port-poster iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: 0;
+      background: #0a0a0a;
+      pointer-events: none;
+    }
+    .port-poster iframe { opacity: 0; }
+    .port-poster.is-live iframe { opacity: 1; }
     .frame-loader,
     .source-loader {
       position: absolute;
@@ -1144,7 +1157,17 @@
       color: var(--mute);
     }
     .models-group[hidden], .models button[hidden] { display: none; }
-    .app.film-compact .models-group { display: none; }
+    .models-order {
+      width: 100%;
+      min-height: var(--control);
+      padding: 0 8px;
+      color: var(--ink);
+      background: var(--bg-raise);
+      border: 1px solid var(--edge);
+      border-radius: var(--radius);
+      font: inherit;
+    }
+    .app.film-compact .models-group, .app.film-compact .models-order { display: none; }
     .models-search { position: relative; }
     .models-search input {
       width: 100%;
@@ -1744,7 +1767,9 @@
         width: auto;
         min-width: max-content;
       }
-      .models-group, .models-empty, .models-search { display: none; }
+      .models-group { flex: 0 0 auto; align-items: center; gap: 6px; margin: 0 4px; }
+      .models-order { width: auto; align-self: flex-start; }
+      .models-empty, .models-search { display: none; }
       .film-toggle { display: none; }
       .stage {
         grid-column: 1;
@@ -1878,6 +1903,10 @@
           <input type="search" id="models-q" placeholder="Search models" aria-label="Search models" autocomplete="off" spellcheck="false">
           <kbd aria-hidden="true">/</kbd>
         </div>
+        <select class="models-order" id="models-order" aria-label="Model order">
+          <option value="release">Newest releases</option>
+          <option value="provider">By provider</option>
+        </select>
         <div class="models" id="models" aria-label="Model"></div>
       </div>
       <button type="button" id="film-toggle" class="film-toggle" data-icon="compact" aria-pressed="false" aria-label="Compact sidebar">
@@ -1933,6 +1962,7 @@
       IFRAME_STAGGER_GAP_MS,
       iframeLoadJobs,
       loadIframesStaggered,
+      thumbSrcFromTake,
       loaderIdentity,
       loaderProgressLabel,
       waitIframeSettled,
@@ -2572,16 +2602,24 @@
       claude: 'Anthropic', openai: 'OpenAI', gemini: 'Google', grok: 'xAI', cursor: 'Cursor', deepseek: 'DeepSeek',
       zai: 'Z.ai', kimi: 'Moonshot', qwen: 'Qwen', meta: 'Meta', hunyuan: 'Tencent', opencode: 'OpenCode', mistral: 'Mistral'
     };
-    const FAMILY_ORDER = ['Anthropic', 'OpenAI', 'Google', 'xAI', 'Cursor', 'DeepSeek', 'Z.ai', 'Moonshot', 'Qwen', 'Meta', 'Tencent', 'OpenCode', 'Mistral', 'Other'];
-    const modelFamily = id => FAMILY[modelBrand(id)] || 'Other';
-    // Every model with a take in this benchmark stays listed; missing levels are dimmed, not removed.
+    const modelFamily = id => id.startsWith('ornith-') ? 'Ornith' : FAMILY[modelBrand(id)] || 'Other';
+    const modelsOrder = document.getElementById('models-order');
     function compareModels(a, b) {
-      return FAMILY_ORDER.indexOf(modelFamily(a.id)) - FAMILY_ORDER.indexOf(modelFamily(b.id)) || compareModelReleases(a.id, b.id);
+      return compareModelReleases(a.id, b.id);
     }
+    // Every model with a take in this benchmark stays listed; missing levels are dimmed, not removed.
     function listedModels() {
-      return (CATALOG.models || [])
+      const models = (CATALOG.models || [])
         .filter(m => PROMPT_LEVELS.some(level => isPlayable(state.experiment, m.id, level)))
         .sort(compareModels);
+      if (modelsOrder.value !== 'provider') return models;
+      const groups = new Map();
+      for (const model of models) {
+        const family = modelFamily(model.id);
+        if (!groups.has(family)) groups.set(family, []);
+        groups.get(family).push(model);
+      }
+      return [...groups.values()].flat();
     }
     function makeModelButton(id) {
       const btn = document.createElement('button');
@@ -2655,11 +2693,11 @@
         if (!want.has(btn.dataset.model)) btn.remove();
       });
       root.querySelectorAll('.models-group, .models-empty').forEach(el => el.remove());
+      const grouped = modelsOrder.value === 'provider';
       let family = '';
       models.forEach(m => {
-        const next = modelFamily(m.id);
-        if (next !== family) {
-          family = next;
+        if (grouped && modelFamily(m.id) !== family) {
+          family = modelFamily(m.id);
           const head = document.createElement('p');
           head.className = 'models-group';
           head.dataset.group = family;
@@ -2677,12 +2715,11 @@
     function filterModelsList(root) {
       const q = String(state.modelQuery || '').trim().toLowerCase();
       root.querySelectorAll('[data-model]').forEach(btn => { btn.hidden = Boolean(q) && !btn.dataset.model.toLowerCase().includes(q); });
-      root.querySelectorAll('.models-group').forEach(head => {
-        const group = head.dataset.group;
-        head.hidden = ![...root.querySelectorAll('[data-model]')].some(btn => !btn.hidden && modelFamily(btn.dataset.model) === group);
-      });
+      const visible = [...root.querySelectorAll('[data-model]:not([hidden])')];
+      const visibleFamilies = new Set(visible.map(btn => modelFamily(btn.dataset.model)));
+      root.querySelectorAll('.models-group').forEach(head => { head.hidden = !visibleFamilies.has(head.dataset.group); });
       let empty = root.querySelector('.models-empty');
-      const none = Boolean(q) && ![...root.querySelectorAll('[data-model]')].some(btn => !btn.hidden);
+      const none = Boolean(q) && !visible.length;
       if (none && !empty) {
         empty = document.createElement('p');
         empty.className = 'models-empty';
@@ -2739,7 +2776,7 @@
     // Scroll only the list so a shared link or arrow step never hides the model on stage.
     function revealCurrentModel(root) {
       const cur = root.querySelector('[aria-current="true"]');
-      const key = state.mode + '::' + state.model;
+      const key = state.mode + '::' + state.model + '::' + modelsOrder.value;
       if (!cur || root.dataset.revealed === key) return;
       root.dataset.revealed = key;
       requestAnimationFrame(() => {
@@ -3065,7 +3102,64 @@
         month: state.month
       });
     }
+    let posterHover = null;
+    let posterTimer = 0;
+    function parkPosterFrame(frame) {
+      if (!frame) return;
+      const port = frame.querySelector('.port-poster');
+      if (!port) return;
+      const iframe = port.querySelector('iframe');
+      if (iframe) {
+        iframe.setAttribute('src', IFRAME_BLANK_SRC);
+        iframe.remove();
+      }
+      port.classList.remove('is-live');
+      frame.classList.remove('is-ready');
+      frame.removeAttribute('aria-busy');
+    }
+    function parkOtherPosters(frame) {
+      document.querySelectorAll('#frames .port-poster').forEach(port => {
+        const other = port.closest('.frame');
+        if (other && other !== frame) parkPosterFrame(other);
+      });
+    }
+    function mountPosterFrame(frame) {
+      if (!frame || state.mode !== 'models') return;
+      const port = frame.querySelector('.port-poster');
+      const src = frame.getAttribute('data-take-src');
+      if (!port || !src || port.querySelector('iframe')) return;
+      parkOtherPosters(frame);
+      const iframe = document.createElement('iframe');
+      iframe.title = frame.getAttribute('data-model') || 'Take';
+      iframe.setAttribute('data-src', src);
+      port.appendChild(iframe);
+      frame.setAttribute('aria-busy', 'true');
+      const token = stageToken;
+      waitIframeSettled(iframe, {
+        isCurrent: () => token === stageToken && iframe.isConnected,
+        canStart: () => true
+      }).then(reason => {
+        if (!iframe.isConnected || token !== stageToken) return;
+        if (!['load', 'timeout'].includes(reason)) return;
+        port.classList.add('is-live');
+        markFrameReady(iframe);
+      });
+    }
+    function queuePoster(frame) {
+      if (!frame) return;
+      posterHover = frame;
+      clearTimeout(posterTimer);
+      posterTimer = setTimeout(() => {
+        if (posterHover !== frame || state.mode !== 'models') return;
+        mountPosterFrame(frame);
+      }, 140);
+    }
     async function reloadTake(frame, cell) {
+      if (frame && frame.querySelector('.port-poster')) {
+        parkPosterFrame(frame);
+        mountPosterFrame(frame);
+        return;
+      }
       const iframe = frame && frame.querySelector('iframe');
       const src = iframePlaySrc(iframe) || (cell && cell.src) || '';
       if (!iframe || !src) return;
@@ -3234,6 +3328,7 @@
         ? '<header class="frame-bar"><div class="frame-bar-row">' + tag + tools + '</div>' + promptBlock + '</header>'
         : '<header class="frame-bar">' + tag + promptBlock + tools + '</header>';
       const status = showFrameStatus() && cell && cell.src ? frameStatus(cell) : '';
+      const poster = state.mode === 'models' && cell && cell.src;
       const body = !cell || !cell.src
         ? (() => {
             const prompt = promptTextFor(cell) ? esc(promptTextFor(cell)) : 'No prompt on file for this cell.';
@@ -3250,9 +3345,12 @@
             }
             return '<div class="unshot"><p class="kicker">' + icon('play') + ' Take not landed</p><p class="script">' + prompt + '</p><p class="why">' + why + '</p></div>';
           })()
-        : '<div class="port">' + frameLoaderMarkup(cell) + '<iframe data-src="' + esc(cell.src) + '" title="' + esc(title) + '"></iframe></div>';
+        : poster
+          ? '<div class="port port-poster"><img class="take-thumb" alt="" decoding="async" loading="lazy" src="' + esc(thumbSrcFromTake(cell.src)) + '"></div>'
+          : '<div class="port">' + frameLoaderMarkup(cell) + '<iframe data-src="' + esc(cell.src) + '" title="' + esc(title) + '"></iframe></div>';
       const inner = bar + body + status;
-      return '<article class="frame"' + (!cell || !cell.src ? '' : ' aria-busy="true"') + levelAttr + modelAttr + '>' + inner + '</article>';
+      const takeAttr = poster ? ' data-take-src="' + esc(cell.src) + '"' : '';
+      return '<article class="frame"' + (cell && cell.src && !poster ? ' aria-busy="true"' : '') + takeAttr + levelAttr + modelAttr + '>' + inner + '</article>';
     }
     function frameKey(title, cell, extra = '') {
       const chrome = compactModelCards() ? 'card' : state.mode === 'single' ? 'single' : 'line';
@@ -3770,6 +3868,7 @@
       });
     }
     function paintFit(port) {
+      if (port.classList.contains('port-poster')) return;
       const iframe = port.querySelector('iframe');
       if (!iframe || state.scale !== 'fit') return;
       const w = port.clientWidth;
@@ -4180,6 +4279,53 @@
       }
     });
     window.addEventListener('resize', () => { if (openPick) closePick(openPick); hideTip(true); });
+    document.addEventListener('error', e => {
+      const img = e.target;
+      if (img && img.classList && img.classList.contains('take-thumb')) img.hidden = true;
+    }, true);
+    document.addEventListener('pointerover', e => {
+      if (state.mode !== 'models' || e.pointerType === 'touch') return;
+      const frame = e.target.closest && e.target.closest('#frames .frame[data-take-src]');
+      if (!frame) return;
+      const from = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.frame');
+      if (from === frame) return;
+      queuePoster(frame);
+    });
+    document.addEventListener('pointerout', e => {
+      if (state.mode !== 'models' || e.pointerType === 'touch') return;
+      const frame = e.target.closest && e.target.closest('#frames .frame[data-take-src]');
+      if (!frame) return;
+      const next = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.frame');
+      if (next === frame) return;
+      if (posterHover === frame) posterHover = null;
+      clearTimeout(posterTimer);
+      parkPosterFrame(frame);
+    });
+    document.addEventListener('pointerup', e => {
+      if (state.mode !== 'models' || e.pointerType !== 'touch') return;
+      if (e.target.closest && e.target.closest('button, a, select')) return;
+      const frame = e.target.closest && e.target.closest('#frames .frame[data-take-src]');
+      if (!frame) return;
+      parkOtherPosters(frame);
+      mountPosterFrame(frame);
+    });
+    document.addEventListener('focusin', e => {
+      if (state.mode !== 'models') return;
+      const frame = e.target.closest && e.target.closest('#frames .frame[data-take-src]');
+      if (!frame) return;
+      const from = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.frame');
+      if (from === frame) return;
+      queuePoster(frame);
+    });
+    document.addEventListener('focusout', e => {
+      if (state.mode !== 'models') return;
+      const frame = e.target.closest && e.target.closest('#frames .frame[data-take-src]');
+      if (!frame) return;
+      const next = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.frame');
+      if (next === frame || posterHover === frame) return;
+      clearTimeout(posterTimer);
+      parkPosterFrame(frame);
+    });
     document.addEventListener('pointerover', e => {
       if (e.pointerType === 'touch') return;
       const t = e.target.closest && e.target.closest('[data-tip]');
@@ -4277,6 +4423,7 @@
       }
       render();
     });
+    modelsOrder.addEventListener('change', syncModelsList);
     const modelsQ = document.getElementById('models-q');
     modelsQ.addEventListener('input', () => {
       state.modelQuery = modelsQ.value;

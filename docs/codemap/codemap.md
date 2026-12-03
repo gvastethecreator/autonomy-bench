@@ -1,15 +1,15 @@
 # Code map: autonomy-bench
 
-Generated: 2026-10-26T06:13:20Z | Commit: `58a302aedf5f` | Schema: 2
-Generation: `0862c58c4443ab768cec640fd5e5b09fd95aabc2b2410524a6c7cc630664199c`
-Scope: . | Inventory: working-tree
-Nodes: 68 | Edges: 310 | Flows: 0
+Generated: 2026-12-03T20:06:37Z | Commit: `1f238c99e48d` | Schema: 2
+Generation: `0e99bea209ae6055cc0a58ed4d4720b999fddee8e8b983d56b6ce48b9932d7d8`
+Scope: . | Inventory: tracked
+Nodes: 67 | Edges: 306 | Flows: 0
 
 ## Coverage
 
-- Analysis: **partial**; 59 analyzed of 60 included files.
+- Analysis: **partial**; 58 analyzed of 59 included files.
 - Configuration files: 1; omitted untracked files: 0.
-- Unresolved references and analysis limits: 5.
+- Unresolved references and analysis limits: 3.
 - Static references and call paths do not prove runtime execution or test coverage.
 
 ## Modules
@@ -27,14 +27,14 @@ Nodes: 68 | Edges: 310 | Flows: 0
 - `scripts/agent-pack.mjs` | module | Repository | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, test/agent-pack.test.ts, test/agent-pack.test.ts | callees: none | tests: 1 | entry: none
 - `scripts/bench.mjs` | module | Repository | callers: none | callees: external:javascript:node:path, external:javascript:node:path, external:javascript:node:url, external:javascript:node:url | tests: 0 | entry: none
 - `scripts/brands.mjs` | module | Repository | callers: test/brands.test.ts, test/brands.test.ts | callees: none | tests: 1 | entry: none
-- `scripts/catalog.mjs` | module | Repository | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, test/catalog.test.ts, test/catalog.test.ts | callees: scripts/gallery-evaluation.mjs, scripts/gallery-evaluation.mjs, scripts/layout.mjs, scripts/model-meta.mjs | tests: 1 | entry: none
+- `scripts/catalog.mjs` | module | Repository | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, test/catalog.test.ts, test/catalog.test.ts | callees: scripts/layout.mjs, scripts/model-meta.mjs, scripts/model-meta.mjs, scripts/receipt.mjs | tests: 1 | entry: none
 - `scripts/cell-id.mjs` | module | Repository | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, scripts/plan.mjs, scripts/plan.mjs | callees: scripts/layout.mjs, scripts/layout.mjs | tests: 1 | entry: none
 - `scripts/cli-args.mjs` | module | Repository | callers: scripts/bench.mjs, scripts/bench.mjs, scripts/gallery-publish.mjs, scripts/gallery-publish.mjs | callees: none | tests: 1 | entry: none
 - `scripts/contributor.mjs` | module | Repository | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, scripts/plan.mjs, scripts/plan.mjs | callees: none | tests: 1 | entry: none
-- `scripts/gallery-evaluation.mjs` | module | Repository | callers: scripts/catalog.mjs, scripts/catalog.mjs, test/catalog.test.ts, test/catalog.test.ts | callees: none | tests: 1 | entry: none
 - `scripts/gallery-publish.mjs` | module | Repository | callers: scripts/gallery.mjs, scripts/gallery.mjs, test/agent-pack.test.ts, test/agent-pack.test.ts | callees: external:javascript:node:crypto, external:javascript:node:crypto, external:javascript:node:fs, external:javascript:node:fs | tests: 2 | entry: none
 - `scripts/gallery-query.mjs` | module | Repository | callers: test/gallery-query.test.ts, test/gallery-query.test.ts | callees: none | tests: 1 | entry: none
-- Showing 20 of 68 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
+- `scripts/gallery-review-capture.mjs` | module | Repository | callers: none | callees: external:javascript:node:crypto, external:javascript:node:crypto, external:javascript:node:fs, external:javascript:node:fs | tests: 0 | entry: none
+- Showing 20 of 67 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
 
 ## Edges
 
@@ -52,8 +52,6 @@ Nodes: 68 | Edges: 310 | Flows: 0
 - `scripts/bench.mjs` -> `scripts/prototype-lab.mjs` | imports
 - `scripts/bench.mjs` -> `scripts/suite.mjs` | calls
 - `scripts/bench.mjs` -> `scripts/suite.mjs` | imports
-- `scripts/catalog.mjs` -> `scripts/gallery-evaluation.mjs` | calls
-- `scripts/catalog.mjs` -> `scripts/gallery-evaluation.mjs` | imports
 - `scripts/catalog.mjs` -> `scripts/layout.mjs` | imports
 - `scripts/catalog.mjs` -> `scripts/model-meta.mjs` | calls
 - `scripts/catalog.mjs` -> `scripts/model-meta.mjs` | imports
@@ -88,15 +86,15 @@ Nodes: 68 | Edges: 310 | Flows: 0
 - `scripts/gallery-publish.mjs` -> `scripts/receipt.mjs` | calls
 - `scripts/gallery-publish.mjs` -> `scripts/receipt.mjs` | imports
 - `scripts/gallery-publish.mjs` -> `scripts/run-io.mjs` | calls
-- Showing 50 of 310 edges; JSON contains every edge and its evidence.
+- `scripts/gallery-publish.mjs` -> `scripts/run-io.mjs` | imports
+- `scripts/gallery-review-capture.mjs` -> `external:javascript:node:crypto` | calls
+- Showing 50 of 306 edges; JSON contains every edge and its evidence.
 
 ## Unknown
 
 - `scripts/gallery-review-capture.mjs:324`: object-member-call-not-resolved (chromium)
 - `scripts/gallery-review-sheets.mjs:176`: object-member-call-not-resolved (chromium)
-- `test/catalog.test.ts:133`: object-member-call-not-resolved (expect)
-- `test/catalog.test.ts:396`: object-member-call-not-resolved (expect)
-- `test/catalog.test.ts:402`: object-member-call-not-resolved (expect)
+- `test/catalog.test.ts:62`: object-member-call-not-resolved (expect)
 
 ## Flows
 
@@ -104,7 +102,7 @@ Nodes: 68 | Edges: 310 | Flows: 0
 
 ## Architecture changes
 
-- Nodes: +0 / -0; edges: +0 / -0.
+- Nodes: +0 / -1; edges: +0 / -4.
 - Boundary changes: 0; new cycles: 0.
 
 ## Read next

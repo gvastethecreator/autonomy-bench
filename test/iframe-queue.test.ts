@@ -4,6 +4,7 @@ import {
   IFRAME_STAGGER_GAP_MS,
   iframeLoadJobs,
   isHotIframeSrc,
+  thumbSrcFromTake,
   loadIframesStaggered,
   loaderIdentity,
   loaderProgressLabel,
@@ -42,6 +43,19 @@ describe('isHotIframeSrc', () => {
     expect(isHotIframeSrc('about:blank')).toBe(false);
     expect(isHotIframeSrc('glm-5.3-max/rollercoaster-A/2026-08-23-191030/index.html')).toBe(true);
     expect(isHotIframeSrc('')).toBe(false);
+  });
+});
+
+describe('thumbSrcFromTake', () => {
+  it('points at the still next to the take', () => {
+    expect(thumbSrcFromTake('glm-5.3-max/rollercoaster-A/2026-08-23-191030/index.html')).toBe(
+      'glm-5.3-max/rollercoaster-A/2026-08-23-191030/thumb.jpg',
+    );
+  });
+
+  it('stays empty when the take has no html', () => {
+    expect(thumbSrcFromTake('')).toBe('');
+    expect(thumbSrcFromTake('about:blank')).toBe('');
   });
 });
 

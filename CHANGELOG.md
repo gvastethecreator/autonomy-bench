@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Toolchain: Vite+ 1.9.0, pnpm 12.26.0, animejs 5, Wrangler 4.171, and Playwright Core 1.65.2.
 - The gallery is only model selection and comparison. The ranking, quality tier, evaluation panel, and `catalog.evaluation` (scopes, winners) are removed along with `scripts/gallery-evaluation.mjs`; the status bar keeps the A/B/C levels and the new badge. `evaluation.json` stays as an audit record the viewer does not read.
 - Sidebar rows show only the model name; tier, A/B/C levels, and the new badge move to the take status bar. The list reserves its scrollbar space so the hover-only thumb no longer shifts rows, and rows gain a hover state.
 - Gallery detail pass: level buttons no longer clip under the header, long model names truncate before their tier chip, Compare shows full model names and hides the single-benchmark picker, Fit keeps 16:10 cards centered in ABC and Compare, a missing Single take links to the levels that exist, charts cap outlier scales, Completion lists incomplete sets first, the Coverage footer no longer floats over rows, Ranking switches to cards below 1180px, tooltips close when a picker opens, and phone toolbars show icon pickers.
