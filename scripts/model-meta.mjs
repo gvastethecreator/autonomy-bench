@@ -24,6 +24,7 @@ const MODEL_RELEASE_DATES = {
   'sonnet-4.6': '2026-02-17',
   'opus-4.6': '2026-02-05',
   // https://learn.chatgpt.com/docs/whats-new/gpt-62-astra-sol
+  'gpt-6.3-astra': '2026-12-11',
   'gpt-6.2-astra': '2026-11-17',
   'gpt-6.2-sol': '2026-11-17',
   // https://developers.openai.com/api/docs/changelog
@@ -84,8 +85,13 @@ export function modelReleaseDate(id) {
   return MODEL_RELEASE_DATES[parseModelThinking(id).base] || '';
 }
 
+// Newest first. A model with no known release date is treated as the newest, so a fresh
+// addition lands on top instead of sinking to the end until its date is recorded.
 export function compareModelReleases(a, b) {
-  return modelReleaseDate(b).localeCompare(modelReleaseDate(a)) || a.localeCompare(b);
+  const newest = '9999-12-31';
+  const dateA = modelReleaseDate(a) || newest;
+  const dateB = modelReleaseDate(b) || newest;
+  return dateB.localeCompare(dateA) || a.localeCompare(b);
 }
 
 function normalizeModelId(value) {

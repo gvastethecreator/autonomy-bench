@@ -15,6 +15,7 @@ Toolchain: Vite+ (`vp`). Keep the declared package manager. Do not rewrite froze
 - Record only observable provenance. Unknown stays `not captured`.
 - Measure generation time (`startedAt`, `completedAt`, `durationMs`) and token spend (`tokenUsage`) from the harness or CLI. Do not invent those numbers.
 - Preserve unrelated dirty-tree changes.
+- Models are always listed newest release first by default. A new model with no date in `scripts/model-meta.mjs` sorts on top; add its real release date there when known. Never let a new model land at the end.
 
 ## Agent skills
 
