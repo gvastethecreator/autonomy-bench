@@ -4,7 +4,7 @@ Preview the public stage (`gallery/index.html`) with `vp run dev`. Edit the view
 
 ## Navigation
 
-The gallery opens the selected take in Single. The main navigation has **Explore** and **Compare**. Clicking the brand mark returns to Single. The viewer reports playback checks so you can judge the visuals yourself. The catalog contains no scores or rankings.
+The gallery opens the selected take in Single. The left panel holds the four views, prompt levels and models. The stage fills the window height on the right. Clicking the brand mark returns to Single. The viewer reports playback checks so you can judge the visuals yourself. The catalog contains no scores or rankings.
 
 The viewer has four modes: Single, Models, ABC, and Compare. It does not load voting data. The existing `/api/votes` service and stored votes remain available independently of the viewer.
 
@@ -30,11 +30,11 @@ In Models grid or columns, that toolbar holds the model and its actions; the pro
 
 Post-generation repairs use an amendment run with the original generation statistics and source hashes. The frozen source run stays intact. Publish the amendment or rebuild with `--viewer` to keep the repaired take; publishing the source run restores its raw output.
 
-Models view shows a small still of each playable take (`thumb.jpg` beside that take's `index.html`). The HTML stays unloaded until the pointer rests on that card, and leaving the card unloads it. A tap does the same on a screen without hover. Single, ABC, and Compare still load the few takes on stage.
+Models view shows a small still of each playable take (`thumb.jpg` beside that take's `index.html`). Hover or focus a card to loop its muted three-second video. Tap a card to start or stop the preview. In Single, hover a different model in the desktop sidebar to preview it beside the current ride. Only one clip plays at a time. Leaving stops the clip. Reduced motion disables automatic previews. Static takes keep their thumbnail. Single, ABC, and Compare still load the few takes on stage.
 
 Open HTML or receipt panels stack on the right, one panel per take. If more than one panel is open, the stack scrolls and each panel keeps the same height.
 
-The navigation bar beside the title holds **Explore** and **Compare**. Explore shows a **Single / Models / ABC** switch and returns to the last of those three views. The tools after it are **Bench**, **Filters** (prompt version only when a benchmark has more than one, optional month, and optional run; a badge counts the active month and run filters), **Layout** (Columns, Grid, or Rows, only where a view needs a layout), **Fit** (Fill or Fit), and **?** for the keyboard shortcuts. Icons are filled shapes; arrows, checks, and code marks stay as bold strokes. Bench unhides when the catalog has more than one live experiment. Month defaults to all months for the selected prompt version. Pick a month to narrow. If more than one run matches, Filters also lists those runs. Omit `date` to keep runs combined.
+Choose **Single**, **Models**, **ABC** or **Compare** directly in the panel. **View options** holds the GitHub link, **Filters** (prompt version only when a benchmark has more than one, optional month, and optional run; a badge counts the active month and run filters), **Layout** (Columns, Grid, or Rows, only where a view needs a layout), **Fit** (Fill or Fit), and **?** for the keyboard shortcuts. Icons are filled shapes; arrows, checks, and code marks stay as bold strokes. The benchmark selector appears above the levels when the catalog has more than one live experiment. Month defaults to all months for the selected prompt version. Pick a month to narrow. If more than one run matches, Filters also lists those runs. Omit `date` to keep runs combined.
 
 ## Compare
 
@@ -50,7 +50,7 @@ Default experiment order follows the live suite. Rollercoaster is first. The cat
 
 Title, toast, Copy/Copied, Compact/Expand, stack headings, and the experiment/Filters/View/Fit chips scramble with Anime.js when their copy changes. Shared prefix and suffix stay still. Every view change also animates the stage shell and eligible short text: headings, labels, controls, summary cards, and status items. Long prompts, source code, and receipt JSON stay still for scan speed.
 
-The transition has explicit `exit`, `enter`, `loading`, and `idle` phases. New iframes are rendered with `data-src`. The load queue cannot assign `src` until the exit, title, navigation, stage, and text animations for the current transition have settled. Reload follows the same rule after its loader animation. Source and receipt stacks keep the same panel for a take (`model::level`) so scroll, highlight, and copy state survive chrome updates; they still animate open and closed. Tooltips use the same snap curve. The model list uses Anime.js `createLayout` when a benchmark, month, or run change adds or removes models. `prefers-reduced-motion` skips travel, renders text immediately, and then starts the iframe queue.
+The panel enters in stages. The next take’s thumbnail fades into the live ride when the frame is ready. The transition has explicit `exit`, `enter`, `loading`, and `idle` phases. New iframes are rendered with `data-src`. The load queue cannot assign `src` until the exit, title, navigation, stage, and text animations for the current transition have settled. Reload follows the same rule after its loader animation. Source and receipt stacks keep the same panel for a take (`model::level`) so scroll, highlight, and copy state survive chrome updates; they still animate open and closed. Tooltips use the same snap curve. The model list uses Anime.js `createLayout` when a benchmark, month, or run change adds or removes models. `prefers-reduced-motion` skips travel, renders text immediately, and then starts the iframe queue.
 
 ## Shortcuts
 

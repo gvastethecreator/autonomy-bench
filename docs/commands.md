@@ -75,6 +75,10 @@ Production votes need the same command with `--remote` after the first deploy th
 
 `--viewer` rebuilds `catalog.json` from the published gallery tree, then rewrites the viewer, helper `.mjs` files, and the Anime.js bundle.
 
+### Hover videos
+
+Run `vp run gallery:thumbs -- --previews` with Chrome or Edge and FFmpeg on PATH. It records three seconds at 480 × 300 and 15 fps into a silent `preview.mp4` beside each take. Static captures keep the poster. Use `--gallery gallery/<model>` to limit the batch or `--force` to replace existing clips. Run `vp run gallery -- --viewer` afterward to index the videos.
+
 ### Local quality review
 
 With the local gallery already running at `http://127.0.0.1:8093/`:

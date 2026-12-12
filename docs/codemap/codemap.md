@@ -1,9 +1,9 @@
 # Code map: rollercoaster-bench
 
-Generated: 2026-12-12T02:59:17Z | Commit: `702c4129de23` | Schema: 2
-Generation: `394bbf9f229290b1b298de94bfc65fe6b4c258248854486a19fd62f11d0dbb88`
+Generated: 2026-12-12T04:40:01Z | Commit: `73c887d9d33c` | Schema: 2
+Generation: `e309bfa5f8995844137f34252e068de0f5b60d8b1a59246d11207852da7911d5`
 Scope: . | Inventory: tracked
-Nodes: 68 | Edges: 315 | Flows: 0
+Nodes: 69 | Edges: 317 | Flows: 0
 
 ## Coverage
 
@@ -15,6 +15,7 @@ Nodes: 68 | Edges: 315 | Flows: 0
 ## Modules
 
 - `SKILLS/autonomy-bench/SKILL.md` | module | Repository | callers: none | callees: none | tests: 0 | entry: none
+- `external:javascript:node:child_process` | external | External | callers: scripts/gallery-thumbs.mjs, scripts/gallery-thumbs.mjs | callees: none | tests: 0 | entry: none
 - `external:javascript:node:crypto` | external | External | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, scripts/gallery-review-capture.mjs, scripts/gallery-review-capture.mjs | callees: none | tests: 1 | entry: none
 - `external:javascript:node:fs` | external | External | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, scripts/gallery-review-capture.mjs, scripts/gallery-review-capture.mjs | callees: none | tests: 9 | entry: none
 - `external:javascript:node:os` | external | External | callers: test/agent-pack.test.ts, test/agent-pack.test.ts, test/gallery-publish.test.ts, test/gallery-publish.test.ts | callees: none | tests: 5 | entry: none
@@ -33,8 +34,7 @@ Nodes: 68 | Edges: 315 | Flows: 0
 - `scripts/contributor.mjs` | module | Repository | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, scripts/plan.mjs, scripts/plan.mjs | callees: none | tests: 1 | entry: none
 - `scripts/gallery-publish.mjs` | module | Repository | callers: scripts/gallery.mjs, scripts/gallery.mjs, test/agent-pack.test.ts, test/agent-pack.test.ts | callees: external:javascript:node:crypto, external:javascript:node:crypto, external:javascript:node:fs, external:javascript:node:fs | tests: 2 | entry: none
 - `scripts/gallery-query.mjs` | module | Repository | callers: test/gallery-query.test.ts, test/gallery-query.test.ts | callees: none | tests: 1 | entry: none
-- `scripts/gallery-review-capture.mjs` | module | Repository | callers: none | callees: external:javascript:node:crypto, external:javascript:node:crypto, external:javascript:node:fs, external:javascript:node:fs | tests: 0 | entry: none
-- Showing 20 of 68 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
+- Showing 20 of 69 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
 
 ## Edges
 
@@ -88,13 +88,13 @@ Nodes: 68 | Edges: 315 | Flows: 0
 - `scripts/gallery-publish.mjs` -> `scripts/run-io.mjs` | calls
 - `scripts/gallery-publish.mjs` -> `scripts/run-io.mjs` | imports
 - `scripts/gallery-review-capture.mjs` -> `external:javascript:node:crypto` | calls
-- Showing 50 of 315 edges; JSON contains every edge and its evidence.
+- Showing 50 of 317 edges; JSON contains every edge and its evidence.
 
 ## Unknown
 
 - `scripts/gallery-review-capture.mjs:324`: object-member-call-not-resolved (chromium)
 - `scripts/gallery-review-sheets.mjs:176`: object-member-call-not-resolved (chromium)
-- `scripts/gallery-thumbs.mjs:79`: object-member-call-not-resolved (chromium)
+- `scripts/gallery-thumbs.mjs:139`: object-member-call-not-resolved (chromium)
 - `test/catalog.test.ts:63`: object-member-call-not-resolved (expect)
 
 ## Flows
@@ -103,7 +103,7 @@ Nodes: 68 | Edges: 315 | Flows: 0
 
 ## Architecture changes
 
-- Nodes: +0 / -0; edges: +0 / -0.
+- Nodes: +1 / -0; edges: +2 / -0.
 - Boundary changes: 0; new cycles: 0.
 
 ## Read next

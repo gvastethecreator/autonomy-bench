@@ -188,6 +188,7 @@ export function indexPublishedCells(galleryDir, suite) {
           receipt,
           promptSha256: promptSha,
           src: isPlayable(hasHtml, status) ? `${rel}/index.html` : null,
+          ...(existsSync(join(cellDir, 'preview.mp4')) ? { previewSrc: `${rel}/preview.mp4` } : {}),
           receiptSrc: receipt ? `${rel}/receipt.json` : null,
           promptSrc: existsSync(promptPath) ? `${rel}/prompt.md` : null,
           evaluationSrc: existsSync(evaluationPath) ? `${rel}/evaluation.json` : null,
