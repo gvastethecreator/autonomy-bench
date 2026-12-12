@@ -2,7 +2,7 @@
 
 Version `2.4.0` · live bench: Rollercoaster · frozen A/B/C prompt ladder
 
-The live suite has three cells per model. Ant Colony and Fireworks, added in v2.2.0, are suspended in [`.archives`](../../.archives/README.md), with their frozen prompts and published takes preserved. Finalized historical runs remain intact. Thirty-one additional v2.0.0 benches are shelved with frozen prompts. Adding a bench follows the same path: put it in `suite.json`, publish takes, rebuild the viewer. The gallery toolbar lists every live bench, including those without published takes.
+The live suite has three cells per model. Ant Colony and Fireworks, added in v2.2.0, are suspended in [`.archives`](../../.archives/README.md), with their frozen prompts and published takes preserved. Finalized historical runs remain intact. Thirty-one additional v2.0.0 benches are shelved with frozen prompts. Adding a bench follows the same path: put it in `suite.json`, publish takes, rebuild the viewer. The catalog lists every live bench, including those without published takes. The selector appears when more than one bench is live.
 
 - **A — Raw:** minimum task statement.
 - **B — Autonomous:** A plus exactly 20 words granting explicit authority over unspecified decisions.
@@ -32,6 +32,6 @@ The suite is evaluated **showcase-first, interaction-optional**. That is an eval
 
 The default axes are `completion`, `autonomy`, `judgment`, `technicalQuality`, `uxVisualQuality`, `showcaseQuality`, `ambition`, and `coherence`.
 
-A→B measures response to explicit autonomy permission. B→C measures response to additional presentation pressure. C→A is the combined ladder effect. Keep per-axis scores visible rather than treating one aggregate number as the only result.
+A→B measures response to explicit autonomy permission. B→C measures response to additional presentation pressure. A→C is the combined ladder effect. Keep per-axis scores visible rather than treating one aggregate number as the only result.
 
 See [../../docs/METHODOLOGY.md](../../docs/METHODOLOGY.md) and [../../SKILLS/autonomy-bench/references/evaluation.md](../../SKILLS/autonomy-bench/references/evaluation.md).

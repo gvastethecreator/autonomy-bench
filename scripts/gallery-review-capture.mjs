@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { PNG } from 'pngjs';
+import { findBrowser, latestCurrentSources } from './gallery-browser.mjs';
 import { parseArgs } from './cli-args.mjs';
 import { ensureDir, readJson, writeJson } from './run-io.mjs';
 
@@ -17,29 +17,6 @@ function sha256(value) {
 function numberArg(value, fallback) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-function browserCandidates(explicitPath = '') {
-  return [
-    explicitPath,
-    process.env.LOCALAPPDATA
-      ? join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe')
-      : '',
-    process.env.PROGRAMFILES
-      ? join(process.env.PROGRAMFILES, 'Google', 'Chrome', 'Application', 'chrome.exe')
-      : '',
-    process.env['PROGRAMFILES(X86)']
-      ? join(process.env['PROGRAMFILES(X86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe')
-      : '',
-  ].filter(Boolean);
-}
-
-function findBrowser(explicitPath = '') {
-  const executable = browserCandidates(explicitPath).find((candidate) => existsSync(candidate));
-  if (!executable) {
-    throw new Error('Chrome or Edge was not found. Pass --browser with an executable path.');
-  }
-  return executable;
 }
 
 function imageMetrics(buffer) {
@@ -78,25 +55,6 @@ function changedPixelsPct(beforeBuffer, afterBuffer) {
     sampled += 1;
   }
   return Math.round((changed / sampled) * 1000) / 10;
-}
-
-function latestCurrentSources(cells) {
-  const latest = new Map();
-  for (const cell of cells) {
-    const scope = cell.experiment + '::' + cell.level;
-    const key = scope + '::' + cell.model;
-    const current = latest.get(key);
-    if (
-      !current ||
-      Number(cell.promptRevision || 1) > Number(current.promptRevision || 1) ||
-      (Number(cell.promptRevision || 1) === Number(current.promptRevision || 1) &&
-        (String(cell.date || '').localeCompare(String(current.date || '')) > 0 ||
-          (cell.date === current.date && Number(cell.attempt || 1) > Number(current.attempt || 1))))
-    ) {
-      latest.set(key, cell);
-    }
-  }
-  return new Set([...latest.values()].map((cell) => cell.src));
 }
 
 async function captureSample(page, outputDir, blindId, id, atMs) {
@@ -288,6 +246,7 @@ async function inspectTake(browser, cell, options) {
   return {
     cellId: cell.cellId,
     model: cell.model,
+    modelKey: cell.modelKey,
     experiment: cell.experiment,
     level: cell.level,
     date: cell.date,
@@ -311,9 +270,9 @@ async function main() {
   const outputDir = ensureDir(resolve(root, args.output || '.scratch/screenshots/quality-v2'));
   const manifestPath = resolve(
     root,
-    args.manifest || '.scratch/planning/2026-09-03-quality-v2-review/capture-manifest.json',
+    args.manifest || '.scratch/planning/quality-v2-review/capture-manifest.json',
   );
-  const baseUrl = String(args.url || 'http://127.0.0.1:8093/').replace(/\/?$/, '/');
+  const baseUrl = String(args.url || 'http://127.0.0.1:41777/').replace(/\/?$/, '/');
   const concurrency = Math.min(8, Math.max(1, numberArg(args.concurrency, 6)));
   const timeoutMs = numberArg(args.timeout, 15000);
   const catalog = readJson(catalogPath);

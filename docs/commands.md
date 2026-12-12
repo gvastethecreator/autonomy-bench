@@ -5,7 +5,7 @@ Use **Vite+** (`vp`) for install, lint, format, test, and npm scripts. The coord
 ## Toolchain
 
 ```powershell
-vp install
+vp install --frozen-lockfile
 vp check
 vp test
 vp run bench:doctor
@@ -14,31 +14,38 @@ vp run dev
 
 VS Code tasks live in `.vscode/tasks.json`. Install the Vite Plus extension pack so format-on-save matches `vp fmt`.
 
-## Coordinator CLI
+## Plan and run cells
+
+Replace `model-a,model-b` and the harness and contributor values with your own. This example plans 12 cells across two models, three levels and two attempts.
 
 ```powershell
 vp run bench -- list
 vp run bench -- show rollercoaster --level A
 vp run bench -- show rollercoaster --level B
 vp run bench -- show rollercoaster --level C
-vp run bench -- plan --models gpt-5.6-sol,model-b --benchmarks rollercoaster --levels A,B,C --attempts 2 --adapter manual --harness cursor --contributor gvastethecreator
+vp run bench -- plan --models model-a,model-b --benchmarks rollercoaster --levels A,B,C --attempts 2 --adapter manual --harness cursor --contributor gvastethecreator
+```
+
+1. Save the run ID printed by `plan`. Planning freezes one packet per cell without calling a model. If you omit `--levels`, the planner selects every fully populated level, currently A, B and C. Use `--levels A` for the raw prompt alone.
+2. Give each worker a fresh context and only its generated `prompt.md` and file instructions. For the Prototype Lab adapter, [export the specs](#prototype-lab-export) first.
+3. Save the original HTML as `output/index.html` in that cell. Fill `receipt.json` from `receipt.template.json` using the [receipt contract](../SKILLS/autonomy-bench/references/receipts.md). The template includes the contributor's GitHub login and avatar.
+4. Check the status. Give every planned cell a terminal receipt, including blocked or unavailable attempts. Replace `<run-id>` in each command.
+
+```powershell
 vp run bench -- status --run <run-id>
 vp run bench -- gallery --run <run-id>
-vp run bench -- export-prototype-lab --run <run-id>
 vp run bench -- finalize --run <run-id>
 ```
 
-`plan` never calls a model. It freezes the matrix and writes one isolated work packet per cell. `--contributor` is a GitHub login stored on every cell receipt with that take's avatar URL.
-
-All A/B/C prompts are frozen in Browser Autonomy v2. Because the planner defaults to every fully populated prompt level, omitting `--levels` currently selects `A,B,C`. Pass `--levels A`, `--levels B`, `--levels C`, or another explicit subset when you want to control run size and cost.
+Finalization writes a completion receipt and an integrity manifest. Preserve the finalized files. The gallery records playback reviews separately.
 
 ## Run mode and adapter
 
-A run mode describes **what is compared**. An adapter describes **how cells are executed**. Do not mix the two.
+Choose the comparison first, then choose how to execute the cells.
 
 Run modes:
 
-- `single`: one benchmark × one model.
+- `single`: one benchmark, prompt level, model and attempt.
 - `prompt-ladder`: A/B/C for the same benchmark and model. A is Raw, B adds exactly 20 words of autonomy permission, and C adds exactly 20 further words of showcase pressure.
 - `model-shootout`: several models against the same frozen prompt.
 - `matrix`: chosen benchmarks × models × attempts.
@@ -50,20 +57,22 @@ Adapters:
 - `agent`: give each cell to a fresh worker or CLI process. Record isolation evidence, generation time, and token usage.
 - `prototype-lab`: export specs and use Prototype Lab `experiment --direct-build`.
 
-## Gallery publish
+## Rebuild the gallery
 
-```powershell
-vp run bench -- gallery --run <run-id>
-vp run gallery
-vp run gallery -- --run <run-id>
-vp run gallery -- --viewer
-vp run dev
-vp run deploy
-```
+Choose the command that matches your change.
 
-Pushing to `main` runs validation only. Production deploys are manual: run the **CI** workflow from GitHub Actions with `workflow_dispatch`, or use local `vp run deploy`. The deploy job needs repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+| Goal                                                | Command                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Copy one run into the gallery                       | `vp run bench -- gallery --run <run-id>` or `vp run gallery -- --run <run-id>` |
+| Republish all runs                                  | `vp run gallery`                                                               |
+| Refresh the viewer and catalog from published takes | `vp run gallery -- --viewer`                                                   |
+| Preview the site                                    | `vp run dev`                                                                   |
 
-`vp run bench -- gallery --run <run-id>` publishes one run. `vp run gallery` with no flags publishes every run, then rebuilds the catalog and viewer. `gallery --run` copies each publishable A/B/C take **for live suite benches** into `gallery/<model>/<prompt-V>/<fecha>/` as `index.html`, `prompt.md`, and `receipt.json`. Takes for benches that are not in the live suite are skipped. Leftover published folders for retired or shelved benches leave the public `gallery/` tree so they can be restored locally. It then rebuilds `catalog.json` from the live `gallery/` tree and writes `gallery/index.html` plus helper modules under `gallery/vendor/`.
+Publishing a run copies each live take's `index.html`, `prompt.md`, `receipt.json` and any evaluation to `gallery/<model>/<benchmark>-<level>/<date>/`. The rebuild removes incomplete folders without HTML and moves retired benchmarks out of the public gallery for local restoration. It regenerates `catalog.json`, `gallery/index.html` and the helper modules and Anime.js bundle in `gallery/vendor/`.
+
+## Deploy to Cloudflare
+
+Pushing to `main` runs validation only. To deploy [the public site](https://benchmark.gvaste.dev), dispatch the **CI** workflow manually with `workflow_dispatch` or run `vp run deploy` locally with Cloudflare credentials. The Actions deploy job needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 Local votes need the D1 schema once:
 
@@ -73,39 +82,39 @@ npx wrangler d1 migrations apply benchmark-votes --local
 
 Production votes need the same command with `--remote` after the first deploy that binds `benchmark-votes`.
 
-`--viewer` rebuilds `catalog.json` from the published gallery tree, then rewrites the viewer, helper `.mjs` files, and the Anime.js bundle.
+## Posters and hover videos
 
-### Hover videos
+Use `vp run gallery:thumbs` to generate missing or stale `thumb.jpg` files with Chrome or Edge.
 
 Run `vp run gallery:thumbs -- --previews` with Chrome or Edge and FFmpeg on PATH. It records three seconds at 480 × 300 and 15 fps into a silent `preview.mp4` beside each take. Static captures keep the poster. Use `--gallery gallery/<model>` to limit the batch or `--force` to replace existing clips. Run `vp run gallery -- --viewer` afterward to index the videos.
 
-### Local quality review
+## Local quality review
 
-With the local gallery already running at `http://127.0.0.1:8093/`:
+Start `vp run dev`. In a second terminal, capture the published takes in Chrome or Edge and build review sheets with the model names hidden. Use a fresh review directory for each pass.
 
 ```powershell
-vp run gallery:review:capture
-vp run gallery:review:sheets
-vp run gallery:review:write
+$p = '.scratch/review'
+vp run gallery:review:capture -- --url http://127.0.0.1:41777/ --output "$p/frames" --manifest "$p/capture.json"
+vp run gallery:review:sheets -- --manifest "$p/capture.json" --output "$p/sheets"
+```
+
+Review the `browser-runtime-v2` samples before revealing the models. Create `$p/judgments.json` with `reviewer` (an object with `id` and `type`), an ISO timestamp in `reviewedAt` and a `cohorts` object. For each key such as `rollercoaster::A`, list the sheet's review IDs in order of preference, each exactly once.
+
+```powershell
+vp run gallery:review:write -- --manifest "$p/capture.json" --index "$p/sheets/index.json" --judgments "$p/judgments.json"
 vp run gallery -- --viewer
 ```
 
-Capture uses the fixed `browser-runtime-v2` sequence for every playable take. Sheets hide model names and separate current candidates from historical attempts. Write validates that every blind id appears exactly once in its benchmark-level order before it writes artifact-bound `quality-v2` files. Saved machine reviews are provisional until an independent human review is added.
+The writer checks the IDs, separates current and historical attempts, and writes a `quality-v2` evaluation for each captured HTML hash. Machine reviews remain provisional until an independent human review. Rebuild after changing receipts or evaluations to refresh the catalog's `glance` fields.
 
-The viewer fetches `catalog.json`. Each cell's `glance` includes duration, measured output tokens when available, playback status, harness, contributor and limitations. Rebuild the viewer after adding receipts or evaluations to refresh those fields. The receipt panel loads `receipt.json` on demand. Prompt text lives on `promptRevisions`. Prompt revisions come from each cell's frozen `promptSha256`. Cells without a hash are not a separate revision. Dates are folder stamps. Defaults are the latest prompt revision across every month. Month is an optional filter.
-
-Do not publish folders that have only `prompt.md` or a receipt and no `index.html`. The gallery command removes those folders when it rebuilds.
-
-Public site: [https://benchmark.gvaste.dev](https://benchmark.gvaste.dev).
-
-Viewer chrome, shortcuts, and query parameters: [gallery.md](gallery.md).
+The viewer groups frozen prompts by `promptSha256` in `promptRevisions`. A missing hash does not create a revision. See the [gallery guide](gallery.md) for filters and URL parameters.
 
 ## Prototype Lab export
 
-`export-prototype-lab` emits one spec per benchmark + prompt level. That keeps the prompt invariant across models and attempts.
+`vp run bench -- export-prototype-lab --run <run-id>` emits one spec per benchmark + prompt level. That keeps the prompt invariant across models and attempts.
 
 After export, run those specs through Prototype Lab's direct-build route. Cross-link Prototype Lab receipts from Rollercoaster Bench cells. Do not invent equivalent fields.
 
 ## Large outputs
 
-HTML, JSON, Markdown, and small evidence images can live in Git. For video or large screenshot sets, use Git LFS or external storage. Keep SHA-256 and a stable locator in the receipt.
+HTML, JSON, Markdown, and small evidence images can live in Git. For large evidence videos or screenshot sets, use Git LFS or external storage. Keep SHA-256 and a stable locator in the receipt.

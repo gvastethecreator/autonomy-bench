@@ -1,8 +1,6 @@
 # Contributing
 
-Read [docs/METHODOLOGY.md](docs/METHODOLOGY.md) and [docs/commands.md](docs/commands.md) first.
-
-Two contribution paths. Do not mix them.
+Choose one contribution per change. Read the [methodology](docs/METHODOLOGY.md) for the prompt rules and the [command guide](docs/commands.md) for the steps.
 
 ## Submit a take
 

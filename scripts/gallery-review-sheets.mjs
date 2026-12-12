@@ -1,35 +1,13 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { findBrowser, latestCurrentSources } from './gallery-browser.mjs';
 import { parseArgs } from './cli-args.mjs';
 import { ensureDir, readJson, writeJson } from './run-io.mjs';
 
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
-}
-
-function browserCandidates(explicitPath = '') {
-  return [
-    explicitPath,
-    process.env.LOCALAPPDATA
-      ? join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe')
-      : '',
-    process.env.PROGRAMFILES
-      ? join(process.env.PROGRAMFILES, 'Google', 'Chrome', 'Application', 'chrome.exe')
-      : '',
-    process.env['PROGRAMFILES(X86)']
-      ? join(process.env['PROGRAMFILES(X86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe')
-      : '',
-  ].filter(Boolean);
-}
-
-function findBrowser(explicitPath = '') {
-  const executable = browserCandidates(explicitPath).find((candidate) => existsSync(candidate));
-  if (!executable) {
-    throw new Error('Chrome or Edge was not found. Pass --browser with an executable path.');
-  }
-  return executable;
 }
 
 function escapeHtml(value) {
@@ -42,24 +20,6 @@ function escapeHtml(value) {
 
 function dataUrl(path) {
   return 'data:image/png;base64,' + readFileSync(path).toString('base64');
-}
-
-function latestCurrentSources(takes) {
-  const latest = new Map();
-  for (const take of takes) {
-    const key = take.experiment + '::' + take.level + '::' + take.model;
-    const current = latest.get(key);
-    if (
-      !current ||
-      Number(take.promptRevision || 1) > Number(current.promptRevision || 1) ||
-      (Number(take.promptRevision || 1) === Number(current.promptRevision || 1) &&
-        (String(take.date || '').localeCompare(String(current.date || '')) > 0 ||
-          (take.date === current.date && Number(take.attempt || 1) > Number(current.attempt || 1))))
-    ) {
-      latest.set(key, take);
-    }
-  }
-  return new Set([...latest.values()].map((take) => take.src));
 }
 
 function cardMarkup(entry) {
@@ -147,7 +107,7 @@ async function main() {
   const root = resolve(args.root || '.');
   const manifestPath = resolve(
     root,
-    args.manifest || '.scratch/planning/2026-09-03-quality-v2-review/capture-manifest.json',
+    args.manifest || '.scratch/planning/quality-v2-review/capture-manifest.json',
   );
   const outputDir = ensureDir(
     resolve(root, args.output || '.scratch/screenshots/quality-v2-sheets'),
@@ -215,6 +175,7 @@ async function main() {
       isCurrentCandidate: entry.isCurrentCandidate,
       cellId: entry.take.cellId,
       model: entry.take.model,
+      modelKey: entry.take.modelKey,
       experiment: entry.take.experiment,
       level: entry.take.level,
       date: entry.take.date,

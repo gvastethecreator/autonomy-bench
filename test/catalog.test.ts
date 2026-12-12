@@ -1,3 +1,4 @@
+import { latestCurrentSources } from '../scripts/gallery-browser.mjs';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   assignPromptRevisions,
@@ -219,6 +220,9 @@ describe('catalog', () => {
       { model, status: 'pending', src: 'unknown.html' },
       { model: model + '-max', status: 'complete', src: 'max.html' },
     ]);
+    expect(
+      latestCurrentSources(mixed.cells.filter((cell: { src: string | null }) => cell.src)),
+    ).toEqual(new Set(['low.html', 'unknown.html', 'max.html']));
     expect(viewerModels(mixed)).toMatchObject([
       { id: model + '-low', playable: 1 },
       { id: model + '-max', playable: 1, failed: 1 },

@@ -1,8 +1,8 @@
 # Methodology
 
-The suite uses **controlled under-specification**. The model is given enough information to make the task unambiguous, but not enough to prescribe architecture, visual style, interaction design, optional polish, or how much product judgment it should contribute.
+The prompt fixes the task and leaves the architecture, visual style, interactions and degree of polish to the model. We call this **controlled under-specification**.
 
-Browser Autonomy v2 uses a frozen three-level prompt ladder:
+Browser Autonomy v2 freezes three prompt levels for comparison.
 
 - **A — Raw:** the minimum task statement. It measures natural interpretation, unsolicited judgment, and how finished the model chooses to make the result without additional direction.
 - **B — Autonomous:** A plus exactly 20 words granting explicit authority over unspecified design, pacing, composition, and implementation decisions.

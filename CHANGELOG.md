@@ -2,25 +2,14 @@
 
 ## Unreleased
 
-- Toolchain: Vite+ 1.9.0, pnpm 12.26.0, animejs 5, Wrangler 4.171, and Playwright Core 1.65.2.
-- The gallery is only model selection and comparison. The ranking, quality tier, evaluation panel, and `catalog.evaluation` (scopes, winners) are removed along with `scripts/gallery-evaluation.mjs`; the status bar keeps the A/B/C levels and the new badge. `evaluation.json` stays as an audit record the viewer does not read.
-- Sidebar rows show only the model name; tier, A/B/C levels, and the new badge move to the take status bar. The list reserves its scrollbar space so the hover-only thumb no longer shifts rows, and rows gain a hover state.
-- Gallery detail pass: level buttons no longer clip under the header, long model names truncate before their tier chip, Compare shows full model names and hides the single-benchmark picker, Fit keeps 16:10 cards centered in ABC and Compare, a missing Single take links to the levels that exist, charts cap outlier scales, Completion lists incomplete sets first, the Coverage footer no longer floats over rows, Ranking switches to cards below 1180px, tooltips close when a picker opens, and phone toolbars show icon pickers.
-- Gallery review pass: the model list keeps every model of the benchmark, grouped by family, with A/B/C dots, a tier chip, and search (`/`); switching level no longer swaps the model. Ranking groups tier bands with visible facets and gates, Coverage lists models against A/B/C with review state, the receipt panel opens with the take's evaluation, the landing card shows the A/B/C ladder, Models cards drop the repeated prompt, narrow Single takes show icon actions, Fit centers Compare slots, level buttons use tinted fills, and the smallest text is 11px.
-- Gallery navigation: one tab bar (Home, Explore, Compare, Ranking, Coverage, Charts) replaces the report group and the View picker arrows. Explore switches Single, Models, and ABC; Layout appears only where it applies. ABC frames name their model, the model list keeps the current model in view and marks it only in Single and ABC, `←`/`→` step through models, `?` lists shortcuts, and shortcuts work after closing a picker. Icons are filled, level buttons name each rung, Filters shows a count instead of `v1`, and chart numbers use `en-US`.
-- Browser Autonomy Suite v2.4.0 suspends Fireworks. Its frozen definition and 61 published takes remain in `.archives`, with hashes for all 223 files. Rollercoaster is the only live benchmark; finalized historical runs stay intact.
-- Browser Autonomy Suite v2.3.0 suspends Ant Colony. Its frozen definition and 53 published takes remain in `.archives`, with hashes for all 200 files. The live suite has Rollercoaster and Fireworks at A/B/C; finalized historical runs stay intact.
-- CI keeps validation on pushes, while production deployment now runs only through a manual `workflow_dispatch` or an explicit local `vp run deploy`.
-- The global Autonomy Bench title uses 🧪. Astra Light keeps its variant id while recording `low` reasoning. Receipt details display measured Codex input, output, and cache tokens. Gallery archiving preserves model metadata and stops on an existing archive destination.
-- Document the ranking audit and the decision to report demonstrated task success with visual quality separate. The proposed evidence contract does not change or approve current scores.
-- The gallery opens on a Landing home view. A query without `mode` means landing; the brand mark returns to it, and landing is not an entry in the View picker. Quick Start rolls a random benchmark with 2 models (Compare) or 4 models (Models shootout), and benchmark cards jump into Single, Models, ABC, or Compare.
-- New Compare view: 2 or 3 takes side by side, each slot with its own model, benchmark, and A/B/C level pickers. Slots serialize to the `slots` query key, so comparisons are shareable URLs.
-- Ranking now aggregates artifact-bound `quality-v2` evidence with `tiered-evidence-v3`. Required task gates come first, non-dominated quality profiles share a tier, and blind preference remains audit-only. The compact table removes the repeated podium and winner cards. A winner now requires one unique Tier 1 plus confirmed human-inclusive reviews for the whole cohort. All 157 playable takes, including incomplete and historical takes, keep their fresh provisional reviews.
-- New Charts view: per-model token, duration, A→B→C expansion, and completion charts with a benchmark filter.
-- Models view gains an All / Only toggle above the model list plus a visible/total counter.
-- A gold NEW badge marks models and benchmarks whose first playable take landed within the last 7 days (sidebar model list, Landing bench cards, and Ranking table). The badge hides in compact sidebar mode.
-- `show-take` WebMCP tool accepts the new modes. Viewer docs describe the landing default, the new views, and the `slots` key.
-- Anime.js now sequences every view exit and entrance, including eligible headings, labels, controls, and summaries. Every iframe stays on `data-src` until the current transition finishes; reload waits for its loader animation too.
+- Rename the project Rollercoaster Bench. Open the gallery in Single and choose Single, Models, ABC or Compare from the side panel. The stage now fills the available height.
+- Preview takes with short, muted video loops in Models and the Single sidebar. Keep still images for static takes. Respect reduced motion during navigation and previews.
+- Keep the selected model when changing levels. Search with `/`, step through models with `←` and `→`, or use **All / Only** in Models. Show **NEW** during the first 15 days after a confirmed model release.
+- List reasoning variants separately. Add Astra 6.3 Low, Medium, High and Max takes at levels A, B and C. Compare two or three takes with independent selectors and share the pairing through `slots`. Keep the original model identity and measured token counts in receipts.
+- Replace rankings, charts, coverage and tiers with playback checks tied to the HTML hash. Preserve `evaluation.json` for review. The gallery no longer reads votes.
+- Keep requests for interactive takes queued until the current transition finishes. Update the WebMCP `show-take` tool for the four views.
+- Suspend Ant Colony in suite v2.3.0 and Fireworks in v2.4.0. Preserve their definitions, 53 and 61 published takes respectively, file hashes and finalized runs. Archive model metadata and stop if the archive destination already exists.
+- Keep validation on push. Deploy manually from the CI workflow or with `vp run deploy`.
 
 ## 0.7.6 — 2026-09-01
 

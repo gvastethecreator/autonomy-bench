@@ -4,33 +4,11 @@ import { writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { findBrowser } from './gallery-browser.mjs';
 import { parseArgs } from './cli-args.mjs';
 
 const WIDTH = 480;
 const HEIGHT = 300;
-
-function browserCandidates(explicitPath = '') {
-  return [
-    explicitPath,
-    process.env.LOCALAPPDATA
-      ? join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe')
-      : '',
-    process.env.PROGRAMFILES
-      ? join(process.env.PROGRAMFILES, 'Google', 'Chrome', 'Application', 'chrome.exe')
-      : '',
-    process.env['PROGRAMFILES(X86)']
-      ? join(process.env['PROGRAMFILES(X86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe')
-      : '',
-  ].filter(Boolean);
-}
-
-function findBrowser(explicitPath = '') {
-  const executable = browserCandidates(explicitPath).find((candidate) => existsSync(candidate));
-  if (!executable) {
-    throw new Error('Chrome or Edge was not found. Pass --browser with an executable path.');
-  }
-  return executable;
-}
 
 function takePages(galleryDir) {
   const pages = [];

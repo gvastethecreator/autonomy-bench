@@ -2,11 +2,9 @@
 
 Coordinator for frozen browser-autonomy cells. Workers get only their cell packet. Do not send evaluation expectations to a worker.
 
-Root commands, suite files, and receipts: `README.md`, `docs/commands.md`, `SKILLS/autonomy-bench/SKILL.md`.
-Suite additions and donated takes: `CONTRIBUTING.md`.
-Code map: `docs/codemap/codemap.md`.
-Gallery viewer source: `scripts/gallery-viewer.html`. `gallery/index.html` is its published copy; `vp run gallery -- --viewer` rewrites it and rebuilds `catalog.json`.
-Toolchain: Vite+ (`vp`). Keep the declared package manager. Do not rewrite frozen prompts under gallery/ or runs/.
+Use Vite+ (`vp`) and keep the declared package manager. Start with [commands](docs/commands.md) and the [cell workflow](SKILLS/autonomy-bench/SKILL.md). See [contributions](CONTRIBUTING.md) for new benchmarks or donated takes and the [code map](docs/codemap/codemap.md) for implementation boundaries.
+
+Edit `scripts/gallery-viewer.html` and run `vp run gallery -- --viewer` to regenerate `gallery/index.html` and `gallery/catalog.json`. Preserve frozen prompts under `gallery/` and `runs/`.
 
 ## Hard rules
 
@@ -17,16 +15,6 @@ Toolchain: Vite+ (`vp`). Keep the declared package manager. Do not rewrite froze
 - Preserve unrelated dirty-tree changes.
 - Models are always listed newest release first by default. A new model with no date in `scripts/model-meta.mjs` sorts on top; add its real release date there when known. Never let a new model land at the end.
 
-## Agent skills
+## Project references
 
-### Issue tracker
-
-GitHub Issues and the linked GitHub Project hold live state. `.scratch/` holds synchronized local mirrors. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-`bug` and `enhancement` for category. `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix` for triage. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single context. See `docs/agents/domain.md`.
+GitHub Issues and the linked GitHub Project hold live state. Keep synchronized mirrors in `.scratch/`. See [tracker workflow](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md) and [domain terms](docs/agents/domain.md).

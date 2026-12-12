@@ -162,7 +162,7 @@ function main() {
   const root = resolve(args.root || '.');
   const manifestPath = resolve(
     root,
-    args.manifest || '.scratch/planning/2026-09-03-quality-v2-review/capture-manifest.json',
+    args.manifest || '.scratch/planning/quality-v2-review/capture-manifest.json',
   );
   const sheetIndexPath = resolve(
     root,
@@ -170,7 +170,7 @@ function main() {
   );
   const judgmentsPath = resolve(
     root,
-    args.judgments || '.scratch/planning/2026-09-03-quality-v2-review/review-judgments.json',
+    args.judgments || '.scratch/planning/quality-v2-review/review-judgments.json',
   );
   const manifest = readJson(manifestPath);
   const sheetIndex = readJson(sheetIndexPath);
