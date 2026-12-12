@@ -4,7 +4,7 @@ GitHub Issues and the linked GitHub Project hold live work state. Local Markdown
 
 ## Identity
 
-- Repository: `gvastethecreator/autonomy-bench`
+- Repository: `gvastethecreator/rollercoaster-bench`
 - Project owner: `gvastethecreator`
 - Project number: `14`
 - Project title: `Autonomy Bench`
@@ -61,22 +61,22 @@ Never create a second Issue because Project insertion, field editing, or local p
 
 ## GitHub commands
 
-Use exact identities from this document. Pass `-R gvastethecreator/autonomy-bench` on every issue command: in a fork, `gh` without it can target the upstream parent.
+Use exact identities from this document. Pass `-R gvastethecreator/rollercoaster-bench` on every issue command: in a fork, `gh` without it can target the upstream parent.
 
 Requires `gh` 2.97.0+ for by-name `item-edit --field --value` and `item-list --field`; `--parent`, `--blocked-by`, `--add-blocked-by` and `--add-sub-issue` need 2.94.0+. This repo's CLI is `gh` 2.106.0, so those flags are available. On GitHub Enterprise Server, sub-issues need 3.17+ and blocking relationships 3.19+.
 
 ```powershell
-gh issue view <number> -R gvastethecreator/autonomy-bench --json number,title,state,body,labels,assignees,comments,updatedAt,url
+gh issue view <number> -R gvastethecreator/rollercoaster-bench --json number,title,state,body,labels,assignees,comments,updatedAt,url
 gh project view 14 --owner gvastethecreator --format json
 gh project field-list 14 --owner gvastethecreator --format json
 gh project item-list 14 --owner gvastethecreator --limit 200 --format json --field Status
 gh project item-add 14 --owner gvastethecreator --url <issue-url>
 gh project item-edit 14 --owner gvastethecreator --url <issue-url> --field Status --value <Todo|In Progress|Done>
-gh issue create -R gvastethecreator/autonomy-bench --title <title> --body-file <path> --parent <parent-number> --blocked-by <number,number>
-gh issue edit <issue-number> -R gvastethecreator/autonomy-bench --parent <parent-number> --add-blocked-by <number>
-gh api repos/gvastethecreator/autonomy-bench/issues/<number> --jq .issue_dependencies_summary.blocked_by
-gh issue comment <number> -R gvastethecreator/autonomy-bench --body-file <path>
-gh issue close <number> -R gvastethecreator/autonomy-bench
+gh issue create -R gvastethecreator/rollercoaster-bench --title <title> --body-file <path> --parent <parent-number> --blocked-by <number,number>
+gh issue edit <issue-number> -R gvastethecreator/rollercoaster-bench --parent <parent-number> --add-blocked-by <number>
+gh api repos/gvastethecreator/rollercoaster-bench/issues/<number> --jq .issue_dependencies_summary.blocked_by
+gh issue comment <number> -R gvastethecreator/rollercoaster-bench --body-file <path>
+gh issue close <number> -R gvastethecreator/rollercoaster-bench
 ```
 
 Omit `--parent` or `--blocked-by` when that relationship does not apply.

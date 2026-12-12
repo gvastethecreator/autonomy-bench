@@ -8,7 +8,7 @@ Gallery winner votes use one anonymous `ab_voter` cookie (UUID, HttpOnly, SameSi
 
 Do not open a public issue for a suspected secret or exploit.
 
-Use [GitHub private vulnerability reporting](https://github.com/gvastethecreator/autonomy-bench/security/advisories/new) if it is enabled. Otherwise email the maintainer through the GitHub profile on [gvastethecreator](https://github.com/gvastethecreator).
+Use [GitHub private vulnerability reporting](https://github.com/gvastethecreator/rollercoaster-bench/security/advisories/new) if it is enabled. Otherwise email the maintainer through the GitHub profile on [gvastethecreator](https://github.com/gvastethecreator).
 
 Include:
 

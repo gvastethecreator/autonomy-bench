@@ -85,6 +85,13 @@ export function modelReleaseDate(id) {
   return MODEL_RELEASE_DATES[parseModelThinking(id).base] || '';
 }
 
+export function isNewModel(id, now = Date.now()) {
+  const release = modelReleaseDate(id);
+  if (!release) return false;
+  const age = now - Date.parse(release);
+  return age >= 0 && age < 15 * 24 * 60 * 60 * 1000;
+}
+
 // Newest first. A model with no known release date is treated as the newest, so a fresh
 // addition lands on top instead of sinking to the end until its date is recorded.
 export function compareModelReleases(a, b) {

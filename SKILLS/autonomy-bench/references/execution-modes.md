@@ -20,7 +20,7 @@ One new worker or CLI process per cell. Packet-only context is preferred. Record
 
 ### prototype-lab
 
-Use when browser evidence, comparison hubs, proof loops, or portable packs justify the extra machinery. Export one spec per benchmark + prompt level so model/attempt variants share one invariant prompt. Copy generation time and token spend from the Prototype Lab receipt into the Autonomy Bench cell when those facts exist.
+Use when browser evidence, comparison hubs, proof loops, or portable packs justify the extra machinery. Export one spec per benchmark + prompt level so model/attempt variants share one invariant prompt. Copy generation time and token spend from the Prototype Lab receipt into the Rollercoaster Bench cell when those facts exist.
 
 ## Repetition
 

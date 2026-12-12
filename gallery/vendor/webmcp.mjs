@@ -95,7 +95,7 @@ export function buildGalleryTools(host) {
     {
       name: 'list-benches',
       description:
-        'List live Autonomy Bench experiments and their frozen A/B/C prompt levels. Use this before writing a take.',
+        'List live Rollercoaster Bench experiments and their frozen A/B/C prompt levels. Use this before writing a take.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       async execute(_input = {}) {
         const pack = host.getPack();

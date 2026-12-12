@@ -1,4 +1,4 @@
-# Autonomy Bench
+# Rollercoaster Bench
 
 Receipt-driven benchmark for how coding models handle underspecified single-HTML browser tasks.
 

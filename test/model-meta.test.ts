@@ -8,6 +8,7 @@ import {
   compareModelReleases,
   formatTokenCount,
   formatTokenUsage,
+  isNewModel,
   modelReleaseDate,
   parseModelThinking,
   thinkingFromNames,
@@ -36,6 +37,13 @@ describe('model releases', () => {
     expect(modelReleaseDate('cursor-grok-4.6-high')).toBe('2026-08-12');
     expect(modelReleaseDate('gpt-6.1-terra')).toBe('2026-10-26');
     expect(modelReleaseDate('unreleased')).toBe('');
+    const launch = Date.parse('2026-12-11');
+    const day15 = Date.parse('2026-12-26');
+    expect(isNewModel('gpt-6.3-astra-low', launch - 1)).toBe(false);
+    expect(isNewModel('gpt-6.3-astra-low', launch)).toBe(true);
+    expect(isNewModel('gpt-6.3-astra-max', day15 - 1)).toBe(true);
+    expect(isNewModel('gpt-6.3-astra-max', day15)).toBe(false);
+    expect(isNewModel('unreleased', launch)).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
-# Code map: autonomy-bench
+# Code map: rollercoaster-bench
 
-Generated: 2026-12-12T02:13:31Z | Commit: `6d16690a4dbe` | Schema: 2
-Generation: `f8ea265651b9b0e9c669616e616e51457b3c5e43f9ba21222a665bda9464f66a`
+Generated: 2026-12-12T02:59:17Z | Commit: `702c4129de23` | Schema: 2
+Generation: `394bbf9f229290b1b298de94bfc65fe6b4c258248854486a19fd62f11d0dbb88`
 Scope: . | Inventory: tracked
 Nodes: 68 | Edges: 315 | Flows: 0
 

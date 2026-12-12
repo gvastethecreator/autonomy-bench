@@ -30,8 +30,8 @@ describe('splitChangedText', () => {
   });
 
   it('returns empty mids when the text did not change', () => {
-    expect(splitChangedText('Autonomy Bench', 'Autonomy Bench')).toEqual({
-      prefix: 'Autonomy Bench',
+    expect(splitChangedText('Rollercoaster Bench', 'Rollercoaster Bench')).toEqual({
+      prefix: 'Rollercoaster Bench',
       fromMid: '',
       toMid: '',
       suffix: '',

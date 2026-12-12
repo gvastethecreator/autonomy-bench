@@ -41,7 +41,7 @@ describe('agent pack', () => {
     const written = JSON.parse(readFileSync(join(dir, 'agent.json'), 'utf8'));
     expect(written.benchmarks[0].id).toBe('rollercoaster');
     const llms = readFileSync(join(dir, 'llms.txt'), 'utf8');
-    expect(llms.startsWith('# Autonomy Bench\n')).toBe(true);
+    expect(llms.startsWith('# Rollercoaster Bench\n')).toBe(true);
     expect(llms).toContain('Do not expand');
   });
 });

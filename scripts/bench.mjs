@@ -17,7 +17,7 @@ function suite(path = DEFAULT_SUITE) {
 }
 function help() {
   console.log(
-    `Autonomy Bench\n\nCommands:\n  list [--suite path]\n  show <benchmark-id> [--level A]\n  plan --models a,b [--benchmarks id,id|all] [--levels A] [--attempts 1] [--adapter manual|agent|prototype-lab] [--harness name] [--contributor github-login] [--label name]\n  status --run <run-id>\n  gallery --run <run-id>\n  export-prototype-lab --run <run-id>\n  finalize --run <run-id>\n  doctor\n`,
+    `Rollercoaster Bench\n\nCommands:\n  list [--suite path]\n  show <benchmark-id> [--level A]\n  plan --models a,b [--benchmarks id,id|all] [--levels A] [--attempts 1] [--adapter manual|agent|prototype-lab] [--harness name] [--contributor github-login] [--label name]\n  status --run <run-id>\n  gallery --run <run-id>\n  export-prototype-lab --run <run-id>\n  finalize --run <run-id>\n  doctor\n`,
   );
 }
 

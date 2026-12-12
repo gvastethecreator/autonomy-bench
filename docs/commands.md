@@ -100,7 +100,7 @@ Viewer chrome, shortcuts, and query parameters: [gallery.md](gallery.md).
 
 `export-prototype-lab` emits one spec per benchmark + prompt level. That keeps the prompt invariant across models and attempts.
 
-After export, run those specs through Prototype Lab's direct-build route. Cross-link Prototype Lab receipts from Autonomy Bench cells. Do not invent equivalent fields.
+After export, run those specs through Prototype Lab's direct-build route. Cross-link Prototype Lab receipts from Rollercoaster Bench cells. Do not invent equivalent fields.
 
 ## Large outputs
 

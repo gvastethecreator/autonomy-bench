@@ -48,7 +48,7 @@ export function buildAgentPack(suite) {
     })
     .join('\n');
   const llms = [
-    '# Autonomy Bench',
+    '# Rollercoaster Bench',
     '',
     '> Frozen single-HTML browser-autonomy prompts for coding agents. Humans use the gallery UI.',
     '',

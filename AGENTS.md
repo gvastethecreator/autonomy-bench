@@ -1,4 +1,4 @@
-# Autonomy Bench
+# Rollercoaster Bench
 
 Coordinator for frozen browser-autonomy cells. Workers get only their cell packet. Do not send evaluation expectations to a worker.
 

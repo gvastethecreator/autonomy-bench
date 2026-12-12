@@ -3,9 +3,9 @@ name: autonomy-bench
 description: 'Plan, execute, record, compare, and finalize reproducible model-autonomy benchmarks from versioned prompt suites. Use for single-HTML coding benchmarks, frozen A/B/C prompt ladders, model shootouts, repeated trials, receipt-driven run histories, and Prototype Lab export.'
 ---
 
-# Autonomy Bench
+# Rollercoaster Bench
 
-Autonomy Bench is a **benchmark coordinator**, not a design treatment. It freezes prompts, creates isolated cells, records factual execution, and finalizes auditable runs.
+Rollercoaster Bench is a **benchmark coordinator**, not a design treatment. It freezes prompts, creates isolated cells, records factual execution, and finalizes auditable runs.
 
 ## Core contract
 
@@ -61,7 +61,7 @@ When richer browser verification/comparison is needed, export with:
 bench export-prototype-lab --run <run-id>
 ```
 
-The exporter creates one Prototype Lab benchmark spec per benchmark + prompt level, keeping each model/attempt comparison on an invariant prompt. Execute those with Prototype Lab's `experiment --direct-build` flow. Preserve Prototype Lab receipts as canonical provenance and cross-link them from Autonomy Bench cells rather than fabricating equivalent fields.
+The exporter creates one Prototype Lab benchmark spec per benchmark + prompt level, keeping each model/attempt comparison on an invariant prompt. Execute those with Prototype Lab's `experiment --direct-build` flow. Preserve Prototype Lab receipts as canonical provenance and cross-link them from Rollercoaster Bench cells rather than fabricating equivalent fields.
 
 Read `references/prototype-lab-integration.md`.
 
