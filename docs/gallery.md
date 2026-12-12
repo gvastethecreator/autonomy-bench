@@ -13,7 +13,7 @@
 
 Press `/` to search and Enter to open the first match. A dimmed model has no take at this level. Single and ABC highlight the current model and keep it in view. Press `[` to collapse the panel to icons. On narrow screens the models appear in a strip above the stage.
 
-**Newest releases** is the default. **By provider** sorts each group by release date and puts the group with the newest release first. Keyboard navigation and comparison pickers follow release order. Models without confirmed dates come first. Ties use the model name.
+**Newest releases** is the default. Without a model in the URL, Single opens the first playable model in release order for the selected level and filters. **By provider** sorts each group by release date and puts the group with the newest release first. Keyboard navigation and comparison pickers follow release order. Models without confirmed dates come first. Ties use the model name.
 
 Reasoning efforts such as Astra 6.3 Low and Max have separate entries and share the base model's release date. **NEW** appears for the first 15 days from that date (UTC), including in Compare where space permits. Unknown and future dates get no badge. See [model metadata](../scripts/model-meta.mjs) for dates and sources.
 
