@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sunbreak • Tidal Run</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ed9876;color:#fff8e4;font:600 12px Arial,sans-serif;overflow:hidden;--pad:clamp(18px,3.5vw,60px)}canvas,main{position:fixed;inset:0}main{pointer-events:none;background:linear-gradient(#19344844,transparent 19%,transparent 72%,#14142888);text-shadow:0 2px 8px #1f192840}header,footer,nav{display:flex;align-items:center}header,footer{position:absolute;left:var(--pad);right:var(--pad);gap:14px}header{top:var(--pad)}footer{bottom:var(--pad);justify-content:space-between}strong{font:italic 1000 clamp(21px,2vw,32px) Arial;letter-spacing:-1px;-webkit-text-stroke:.8px}small{display:block;font-size:10px;letter-spacing:3px;margin-top:3px}b{font:italic bold clamp(36px,4.3vw,74px)/1 Arial;letter-spacing:-3px;font-variant-numeric:tabular-nums}nav{gap:9px}button{pointer-events:auto;cursor:pointer;border:1px solid #fff8de88;color:inherit;background:#1a23353d;border-radius:50%;display:grid;place-items:center;width:44px;height:44px;backdrop-filter:blur(8px)}button:hover{background:#ffffff40}svg{display:block}#graph{position:absolute;left:50%;transform:translateX(-50%);width:min(35vw,460px);bottom:5px;overflow:visible}@media(max-width:620px){#graph{width:100%;bottom:67px}header svg{width:39px}}
+</style>
+<canvas></canvas>
+<main><header><svg viewBox="0 0 54 54" width="52" fill="currentColor"><path d="M2 25a25 25 0 0 1 50 0H2M2 29h50l-1 4H2zm2 7h46l-3 4H7zm6 7h34l-5 4H15zm9 6h16q-8 5-16 0"/></svg><div><strong>SUNBREAK</strong><small>TIDAL RUN</small></div></header>
+<footer><div><b id="speed">48</b> &nbsp; KM/H</div>
+<svg id="graph" viewBox="0 0 400 38"><path id="profile" fill="none" stroke="#fff9dd99" stroke-width="1.6"/><use id="progress" href="#profile" style="stroke:#ffb34f"/><circle id="marker" r="4" fill="#fff6ce" stroke="#f78835" stroke-width="2"/></svg>
+<nav><button id="pause" aria-label="Pause"><svg width="18" height="18" fill="currentColor"><path id="symbol" d="M4 2h3v14H4zm7 0h3v14h-3z"/></svg></button><button id="full" aria-label="Toggle fullscreen"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 7V1h6m4 0h6v6m0 4v6h-6m-4 0H1v-6"/></svg></button></nav></footer></main>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+const V=(...a)=>new T.Vector3(...a),Y=V(0,1,0),pi=Math.PI,tau=pi*2,{sin,cos,sqrt}=Math;
+let seed=77;function rand(){return (seed=seed*16807%2147483647)/2147483647}
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(76,1,.05,1200),renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true});
+function size(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight)}size();onresize=size;
+scene.fog=new T.FogExp2(0xffb18c,.0049);
+const sun=V(.34,.18,-1).normalize(),light=new T.DirectionalLight(0xffd399,3.1);light.position.copy(sun).add(V(0,.38,0));scene.add(light,new T.HemisphereLight(0xffeced,0xc695b8,1.72));
+function mesh(g,m,p=V(),parent=scene){const o=new T.Mesh(g,m);o.position.copy(p);parent.add(o);return o}
+const uniforms={sun:{value:sun},time:{value:0}};
+function shader(geometry,body){
+return mesh(geometry,new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:'varying vec3 pos;void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}',fragmentShader:`
+varying vec3 pos;uniform vec3 sun;uniform float time;
+float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+void main(){vec3 d=normalize(pos-cameraPosition);float s=distance(sun,d);vec3 c;
+`+body+' gl_FragColor=vec4(c,1.);}'}))}
+const sky=shader(new T.SphereGeometry(820,40,24),`
+float y=max(0.,d.y);
+c=mix(vec3(1.,.753,.535),vec3(.97,.494,.454),smoothstep(.0,.27,y));
+c=mix(c,vec3(.258,.275,.51),smoothstep(.19,.78,y));
+vec2 p=d.xz/(y+.035)*vec2(1.3,4.)+time*.009;
+float cloud=n(p)*.62+n(p*2.4)*.25+n(p*5.)*.13;
+c=mix(c,vec3(1.,.74,.61),smoothstep(.56,.68,cloud)*.6*smoothstep(.04,.16,y));
+c+=vec3(.42,.32,.115)*exp(-s*4.)+vec3(.55,.48,.25)*exp(-s*18.);
+c=mix(c,vec3(1.,1.,.846),1.-smoothstep(.09,.092,s));`);
+const sea=shader(new T.PlaneGeometry(1500,1500),`
+float dist=distance(cameraPosition,pos);
+vec2 p=pos.xz*vec2(.45,2.3);
+float a=n(p+time*.46)*.66+n(2.5*p-time*.62)*.34;
+float glint=abs(dot(normalize(d.xz),normalize(sun.xz))-1.);
+c=mix(vec3(.055,.36,.44),vec3(.35,.72,.72),a);
+c=mix(c,vec3(.99,.62,.52),smoothstep(.08,.95,1.+d.y)*.67);
+c+=vec3(.19,.19,.13)*smoothstep(.67,.73,a);
+float spec=exp(-glint*23.);
+c=mix(c,vec3(1.,.66,.36),spec*.48);
+c+=vec3(1.,.76,.47)*smoothstep(.47,.55,a-glint*2.-abs(d.y+.18)*.32)*spec;
+c=mix(c,vec3(1.,.75,.56),smoothstep(85.,345.,dist));`);sea.rotation.x=-pi/2;
+const curve=new T.CatmullRomCurve3([[0,45,72],[0,46,43],[-4,39,19],[-8,9,-17],[0,4,-47],[29,9,-72],[61,24,-93],[87,25,-124],[66,12,-151],[11,5,-145],[-30,26,-124],[-71,30,-103],[-99,8,-64],[-74,5,-29],[-46,15,-4],[-62,23,33],[-102,9,54],[-100,4,92],[-62,14,119],[-12,35,109]].map(p=>V(...p)),true);
+curve.arcLengthDivisions=4000;const L=curve.getLength(),point=s=>curve.getPointAt((s/L%1+1)%1);
+function direction(s){return point(s+.4).sub(point(s-.4)).normalize()}
+function frame(s){
+let f=direction(s),r=f.clone().cross(Y).normalize(),bend=direction(s+6).sub(direction(s-6)).dot(r);
+r.applyAxisAngle(f,Math.atan(2.05*bend));let u=r.clone().cross(f);
+return {f,r,u,p:point(s),at:(x,y)=>point(s).addScaledVector(r,x).addScaledVector(u,y)}}
+const batch=new Map(),box=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,10),rock=new T.DodecahedronGeometry(1),dummy=new T.Object3D();
+function put(g,color,p,x,y,z,q){let key=g.id+color;if(!batch.has(key))batch.set(key,{g,color,ms:[]});dummy.position.copy(p);dummy.scale.set(x,y,z);dummy.quaternion.copy(q||new T.Quaternion());dummy.updateMatrix();batch.get(key).ms.push(dummy.matrix.clone())}
+function pole(a,b,w,color){let v=b.clone().sub(a);put(cyl,color,a.clone().lerp(b,.5),w,v.length()+.014,w,new T.Quaternion().setFromUnitVectors(Y,v.normalize()))}
+function quat(t){return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(t.r,t.u,t.f.clone().negate()))}
+const coal='#203448',red='#ed4a22',ivory='#ffe5b4',gold='!#fff6bd';
+const N=Math.round(L/1.4);
+for(let i=0;i<N;i++){
+let s=L*i/N,t=frame(s),q=quat(t);
+put(box,coal,t.at(0,-.19),2.24,.18,.23,q);
+put(box,red,t.at(0,-.34),.64,.23,.38,q);
+if(i%4===0)for(let j of [-1,1])put(box,gold,t.at(j*1.05,-.08),.16,.06,.18,q);
+if(i%9===0){
+let a=t.at(0,-.67),b=a.clone();b.y=-1;
+pole(a,b,.36,red);pole(a,t.at(0,-.28),.58,coal);pole(b,b.clone().setY(1),.84,ivory);
+for(let j of [-1,1])pole(t.at(j*.95,-.22),a.clone().add(V(0,-1.6,0)),.12,red);
+if(a.y>12)for(let j of [-1,1])pole(a.clone().add(V(0,-2,0)),b.clone().addScaledVector(t.r,j*4).setY(-1),.19,coal)
+}}
+function rail(x,y,r,c){
+let path=new T.CatmullRomCurve3(Array.from({length:N},(_,i)=>frame(L*i/N).at(x,y)),true);
+mesh(new T.TubeGeometry(path,N*2,r,8,true),new T.MeshStandardMaterial({color:c,roughness:.34,metalness:.18}))}
+rail(0,-.48,.25,red);
+for(let j of [-1,1]){rail(j*.87,0,.115,ivory);rail(j*.87,-.06,.132,red);rail(j*.31,-.245,.052,coal)}
+const ring=new T.TorusGeometry(4.6,.23,8,64),strip=new T.TorusGeometry(4.31,.055,6,64);
+for(let [start,count] of [[32,3],[112,8],[296,4],[480,9],[681,4]])for(let i=0;i<count;i++){
+let t=frame(start+i*6.2),q=quat(t),p=t.at(0,1.3);
+put(ring,i%3?coal:red,p,1,1,1,q);put(strip,gold,p,1,1,1,q);
+for(let j of [-1,1])pole(t.at(j*4.53,1.3),t.at(j*4.53,1.3).setY(-1),.16,coal)}
+const samples=Array.from({length:400},(_,i)=>point(i*L/400));
+function clear(x,z,r){return samples.every(p=>Math.hypot(p.x-x,p.z-z)>r*1.45+6)}
+const foam=new T.RingGeometry(.88,1,22),flat=new T.Quaternion().setFromAxisAngle(V(1,0,0),-pi/2);
+function island(x,z,r,h){
+let a=rand()*tau;
+for(let k=0;k<7;k++){
+let w=r*(1-.065*k),y=h*(k+.2)/7;
+put(rock,['#4f3848','#783f42','#a34739','#c65b40','#9f433c','#e47949','#ef995c'][k],V(x,y,z),w,h*.205,w*.91,new T.Quaternion().setFromAxisAngle(Y,a+k*.042))}
+put(foam,'!#ffe5bc',V(x,.09,z),r*1.12,r*1.04,1,flat);
+for(let i=0;i<7;i++){let b=rand()*tau;put(rock,'#723942',V(x+cos(b)*r,0,z+sin(b)*r),r*.24,r*rand()*.44,r*.25)}
+}
+let sites=[];
+for(let i=0;i<450;i++){
+let a=rand()*tau,d=rand()*275,r=4+rand()*19,x=cos(a)*d,z=sin(a)*d;
+if(!clear(x,z,r)||sites.some(([u,v,w])=>Math.hypot(u-x,v-z)<(w+r)*.9))continue;
+sites.push([x,z,r]);island(x,z,r,r*(.35+rand()*2.55))}
+for(let i=0;i<95;i++){let a=rand()*tau;put(rock,'#83405a',V(cos(a)*325,0,sin(a)*325),28,15+rand()*83,35)}
+const balloons=[];
+for(let [x,y,z,r] of [[-36,59,-31,7],[50,43,-47,4],[-145,53,-90,8],[19,64,166,10],[127,46,-81,6],[-33,43,63,4],[-55,44,-198,7]]){
+let group=new T.Group();scene.add(group);group.position.set(x,y,z);group.scale.setScalar(r);balloons.push([group,y]);
+for(let i=0;i<16;i++){const geo=new T.SphereGeometry(1,4,20,i*pi/8,pi/8);const v=geo.attributes.position;for(let j=0;j<v.count;j++){let k=1+.27*v.getY(j);v.setXYZ(j,v.getX(j)*k,v.getY(j)*1.23,v.getZ(j)*k)}mesh(geo,new T.MeshStandardMaterial({color:i%2?ivory:red,side:T.DoubleSide}),V(),group)}
+mesh(box,new T.MeshStandardMaterial({color:coal}),V(0,-1.53,0),group).scale.set(.39,.28,.39);
+for(let j of [-1,1])mesh(cyl,new T.MeshBasicMaterial({color:coal}),V(j*.16,-1.27,0),group).scale.set(.013,.42,.013)}
+for(let {g,color,ms} of batch.values()){
+let mat=color.startsWith('!')?new T.MeshBasicMaterial({color:color.slice(1)}):new T.MeshStandardMaterial({color,flatShading:g===rock});
+let o=new T.InstancedMesh(g,mat,ms.length);ms.forEach((m,i)=>o.setMatrixAt(i,m));scene.add(o)}
+let dist=0,time=0,paused=false,last=performance.now();
+const $=id=>document.getElementById(id);
+$('profile').setAttribute('d',Array.from({length:401},(_,i)=>(i?'L':'M')+i+' '+(37-point(i*L/400).y*.73)).join(' '));
+const graph=$('profile'),len=graph.getTotalLength();
+$('progress').setAttribute('stroke','#fffac2');graph.style.stroke='inherit';graph.parentNode.setAttribute('stroke','#fff9dd88');
+$('pause').onclick=()=>{paused=!paused;$('symbol').setAttribute('d',paused?'M4 2L16 9L4 16Z':'M4 2h3v14H4zm7 0h3v14h-3z');$('pause').setAttribute('aria-label',paused?'Play':'Pause')};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+onkeydown=e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('pause').click()}};
+function draw(now){
+requestAnimationFrame(draw);let dt=Math.min(.08,(now-last)*.001);last=now;if(paused)return;
+time+=dt;uniforms.time.value=time;
+let v=sqrt(Math.max(100,145+17*(46-point(dist).y)));
+dist=(dist+dt*v)%L;
+let t=frame(dist);cam.position.copy(t.at(0,1.38));cam.up.copy(t.u);
+cam.lookAt(frame(dist+5).at(0,1.04));cam.fov=68+v*.45+(cam.aspect<1?12:0);cam.updateProjectionMatrix();sky.position.copy(cam.position);
+balloons.forEach(([g,y],i)=>{g.position.y=y+sin(time*.47+i)*.94;g.rotation.y=time*.06});
+$('speed').textContent=Math.round(v*3.6);$('marker').setAttribute('cx',400*dist/L);$('marker').setAttribute('cy',37-t.p.y*.73);$('progress').setAttribute('stroke-dasharray',len*dist/L+' '+len);
+renderer.render(scene,cam)}
+draw(last);
+</script></html>

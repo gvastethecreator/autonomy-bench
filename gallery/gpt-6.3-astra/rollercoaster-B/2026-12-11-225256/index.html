@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Solstice • Lake Aster</title>
+<style>*{margin:0}body{overflow:hidden;background:#ffcc98}canvas{display:block}body:after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 57%,rgba(45,18,54,.19))}</style>
+</head><body>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const T=THREE,V=(...p)=>new T.Vector3(...p),pi=Math.PI,tau=2*pi,{sin,cos}=Math;
+let seed=384,rand=()=> (seed=seed*16807%2147483647)/2147483647;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(76,1,.075,1600),renderer=new T.WebGLRenderer({antialias:true});
+document.body.appendChild(renderer.domElement);
+function resize(){renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}resize();onresize=resize;
+scene.fog=new T.FogExp2(0xffbc9e,.00445);
+let sun=V(.22,.175,-1).normalize();
+scene.add(new T.HemisphereLight(0xfff0eb,0xc297cb,1.68));
+let key=new T.DirectionalLight(0xffcd91,2.4);key.position.copy(sun);scene.add(key);
+function add(g,m){let o=new T.Mesh(g,m);scene.add(o);return o}
+const sky=add(new T.SphereGeometry(1100,40,24),new T.ShaderMaterial({side:T.BackSide,uniforms:{sun:{value:sun}},vertexShader:`
+varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+uniform vec3 sun;varying vec3 ray;
+void main(){vec3 d=normalize(ray);float h=max(0.,d.y),s=distance(d,sun);
+vec3 c=mix(vec3(1.,.77,.54),vec3(.99,.51,.49),smoothstep(.01,.32,h));
+c=mix(c,vec3(.28,.24,.53),smoothstep(.19,.78,h));
+c+=vec3(.32,.34,.13)*exp(-5.*s)+vec3(.4,.32,.16)*exp(-14.*s);
+c=mix(c,vec3(1.,1.,.83),1.-smoothstep(.069,.071,s));gl_FragColor=vec4(c,1.);}`}));
+const time={value:0};
+let water=add(new T.PlaneGeometry(1500,1500),new T.ShaderMaterial({uniforms:{time,sun:{value:sun}},vertexShader:`
+varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,fragmentShader:`
+varying vec3 p;uniform float time;uniform vec3 sun;
+float hash(vec2 p){return fract(sin(dot(p,vec2(37.4,93.1)))*4375.11);}
+float noise(vec2 p){vec2 i=floor(p),f=smoothstep(0.,1.,fract(p));return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+void main(){vec3 v=p-cameraPosition;float l=length(v);v/=l;
+vec2 uv=p.xz*vec2(.63,3.5);float a=noise(uv+vec2(time*.36,time*.65))+.5*noise(uv*.52-time*.4);
+float k=length(normalize(v.xz)-normalize(sun.xz));float shine=exp(-k*5.);
+vec3 c=mix(vec3(.105,.21,.36),vec3(.8,.45,.53),pow(1.+v.y,3.))+a*.078;
+c+=vec3(.5,.24,.09)*shine;
+c+=vec3(1.,.7,.38)*smoothstep(1.36,1.47,a+shine*.65+v.y*.5);
+c=mix(c,vec3(1.,.74,.63),smoothstep(65.,370.,l));gl_FragColor=vec4(c,1.);}`}));
+water.rotation.x=-pi/2;
+const curve=new T.CatmullRomCurve3([[0,48,103],[0,49,78],[-4,40,56],[-14,13,28],[-17,5,8],[-7,6,-17],[26,16,-40],[62,29,-65],[69,28,-96],[45,18,-119],[10,7,-116],[-22,5,-90],[-28,13,-54],[-5,25,-22],[31,32,3],[65,21,31],[84,7,62],[80,6,100],[54,14,128],[15,24,137],[-28,14,127],[-69,6,105],[-91,12,78],[-99,30,40],[-88,35,10],[-63,24,1],[-43,10,23],[-45,8,68],[-55,18,110],[-40,35,143],[-12,44,139]].map(a=>V(...a)),true);
+curve.arcLengthDivisions=6000;
+const lengthM=curve.getLength(),wrap=x=>((x%lengthM)+lengthM)%lengthM,at=x=>curve.getPointAt(wrap(x)/lengthM),up=V(0,1,0);
+function frame(x){
+let p=at(x),f=at(x+.4).sub(at(x-.4)).normalize(),r=f.clone().cross(up).normalize();
+let turn=at(x+9).add(at(x-9)).addScaledVector(p,-2).dot(r)/81;
+r.applyAxisAngle(f,Math.atan(turn*40)*.84);
+let u=r.clone().cross(f),q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(r,u,f.clone().negate()));
+return {p,f,r,u,q,loc:(a,b)=>p.clone().addScaledVector(r,a).addScaledVector(u,b)}}
+const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,10),cone=new T.ConeGeometry(1,1,7),stone=new T.DodecahedronGeometry(),cloud=new T.IcosahedronGeometry(1),batches=new Map(),obj=new T.Object3D();
+function put(g,p,w,h,d,color,q){
+if(!batches.has(g))batches.set(g,[]);
+obj.position.copy(p);obj.scale.set(w,h,d);obj.quaternion.identity();if(q)obj.quaternion.copy(q);obj.updateMatrix();batches.get(g).push([obj.matrix.clone(),new T.Color(color)])}
+function pole(a,b,r,c){let delta=b.clone().sub(a);put(cyl,a.clone().lerp(b,.5),r,delta.length(),r,c,new T.Quaternion().setFromUnitVectors(up,delta.normalize()))}
+const dark=0x292539,iron=0x453448,red=0xe24225,gold=0xffa13e,white=0xffebc2;
+let n=Math.round(lengthM/1.37),frames=Array.from({length:n},(_,i)=>frame(i*lengthM/n));
+for(let [i,{p,r,loc,q}] of frames.entries()){
+put(cube,loc(0,-.22),2.65,.16,.28,red,q);
+for(let j of [-1,1])put(cube,loc(j*1.02,-.11),.32,.2,.36,iron,q);
+if(i%9===0 && !frames.some(({p:b})=>b.y<p.y-4 && (p.x-b.x)**2+(p.z-b.z)**2<28)){
+let a=loc(0,-.68),b=V(a.x,-1,a.z);
+pole(a,b,.38,dark);pole(b,V(b.x,1.1,b.z),.72,iron);
+for(let k of [-1,1])pole(loc(k*1.15,-.27),a.clone().add(V(0,-1.85,0)),.13,iron);
+put(cyl,a.clone().add(V(0,-2,0)),.45,.33,.45,gold);
+}}
+for(let [x,y,r,c] of [[0,-.51,.34,0x9c2823],[-1.02,0,.132,red],[1.02,0,.132,red],[-1.02,.106,.057,white],[1.02,.106,.057,white]]){
+let path=new T.CatmullRomCurve3(frames.map(b=>b.loc(x,y)),true);
+add(new T.TubeGeometry(path,n*2,r,8,true),new T.MeshPhongMaterial({color:c,specular:0xffbd93,shininess:44}))}
+for(let start of [78,320,621,898])for(let j=0;j<6;j++){
+let {loc,q}=frame(start+j*5.4);
+for(let k of [-1,1]){
+pole(loc(2.7*k,-.4),loc(2.7*k,3.2),.15,dark);
+pole(loc(2.7*k,3.2),loc(1.4*k,4.5),.16,red);
+put(cube,loc(2.7*k,1.9),.37,.85,.37,0xffce63,q)}
+put(cube,loc(0,4.5),3,.32,.35,red,q);
+put(cube,loc(0,4.31),2.8,.085,.19,white,q)}
+function clear(x,z,h,r){return !frames.some(({p})=>p.y<h+2&&(x-p.x)**2+(z-p.z)**2<(r+3.8)**2)}
+for(let i=0;i<125;i++){
+let a=i*2.4,r=214+rand()*132,h=36+rand()*96,x=cos(a)*r,z=sin(a)*r;
+if(z<0&&Math.abs(x+z*.22)<60)h*=.44;
+put(cone,V(x,-6,z),62,h*2,68,rand()<.5?0x584565:0x433958);
+if(h>84)put(cone,V(x,h*.85-6,z),10,h*.32,11,0xf5c9bb)}
+function pine(x,y,z,h){
+put(cyl,V(x,y+h*.25,z),h*.035,h*.55,h*.035,dark);
+let c=[0x193143,0x263348,0x20444a,0x343451][Math.floor(rand()*4)];
+for(let j=0;j<3;j++){let w=h*(.235-.045*j);put(cone,V(x,y+h*(.38+.19*j),z),w,h*.53,w,c)}}
+for(let i=0;i<265;i++){
+let x=rand()*390-195,z=rand()*390-195,r=4+rand()*19,h=r*(.27+rand()*.55);
+if(!clear(x,z,h,r))continue;
+put(stone,V(x,-1,z),r,h,r,0x514154);
+put(stone,V(x,-.25,z),r*.91,h*.98,r*.91,0x384252);
+for(let j=0;j<r*2;j++){
+let a=rand()*tau,t=rand()*.86,X=x+cos(a)*t*r,Z=z+sin(a)*t*r,H=3+rand()*10;
+if(clear(X,Z,h+H,1))pine(X,h*(.76-t*t*.7)-1,Z,H)}
+}
+function beacon(x,z){
+put(stone,V(x,-1,z),10,5,10,iron);
+for(let i=0;i<5;i++)put(cyl,V(x,5+i*4,z),2.8-i*.22,4.02,2.8-i*.22,i%2?red:white);
+put(cyl,V(x,23,z),2.9,.65,2.9,dark);put(cyl,V(x,24.6,z),1.8,3,1.8,0xffcd40);
+put(cone,V(x,27,z),2.8,2.3,2.8,red);
+for(let i=0;i<8;i++)put(cyl,V(x+1.8*cos(i*pi/4),24.6,z+1.8*sin(i*pi/4)),.11,3,.11,dark)}
+beacon(15,13);beacon(-67,-67);beacon(117,97);
+function balloon(x,y,z,r,color){
+let profile=[[.16,-1.22],[.23,-1.04],[.7,-.55],[.93,-.18],[1,.22],[.94,.59],[.74,.92],[.42,1.13],[0,1.21]].map(([a,b])=>new T.Vector2(a*r,b*r));
+for(let j=0;j<16;j++){let o=add(new T.LatheGeometry(profile,3,j*pi/8,pi/8+.001),new T.MeshStandardMaterial({color:j%2?white:color,side:T.DoubleSide,flatShading:true}));o.position.set(x,y,z)}
+put(cube,V(x,y-r*1.61,z),r*.34,r*.33,r*.34,0x743626);
+for(let k of [-1,1])pole(V(x+k*r*.15,y-r*1.55,z),V(x+k*r*.21,y-r*1.08,z),.055,dark)}
+balloon(-42,53,-4,8,red);balloon(78,62,-95,11,gold);balloon(120,43,47,7,red);balloon(-51,62,195,13,red);balloon(-151,44,37,10,gold);
+for(let i=0;i<40;i++){
+let a=rand()*tau,x=cos(a)*290,z=sin(a)*290,h=56+rand()*90;
+for(let j=0;j<7;j++)put(cloud,V(x+rand()*49,h+rand()*4,z),13+rand()*20,1+rand()*4,12,0xffd2bc)}
+for(let [g,arr] of batches){
+let mesh=new T.InstancedMesh(g,new T.MeshStandardMaterial({flatShading:true}),arr.length);
+arr.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)}
+let x=13,prev=0;
+function draw(now){
+let dt=prev?Math.min(.08,(now-prev)/1000):0;prev=now;time.value+=dt;
+x=wrap(x+dt*Math.sqrt(121+17*Math.max(0,50-at(x).y)));
+let {loc,u}=frame(x);
+cam.position.copy(loc(0,1.23));cam.up.copy(u);
+cam.lookAt(frame(x+4.7).loc(0,1.03));sky.position.copy(cam.position);
+renderer.render(scene,cam);requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script></body></html>
+
