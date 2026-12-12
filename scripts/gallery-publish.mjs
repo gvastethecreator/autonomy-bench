@@ -194,7 +194,7 @@ export function indexPublishedCells(galleryDir, suite) {
           evaluation,
           evaluationError,
           outputSha256,
-          glance: glanceFromReceipt(receipt),
+          glance: glanceFromReceipt(receipt, evaluation, outputSha256),
           prompt: existsSync(promptPath) ? readFileSync(promptPath, 'utf8') : '',
           outputChars: size.outputChars,
           outputTokensApprox: size.outputTokensApprox,

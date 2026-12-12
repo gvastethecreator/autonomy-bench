@@ -1,16 +1,32 @@
 import { compareDateStamp } from './layout.mjs';
-import { applyModelThinking } from './model-meta.mjs';
+import { applyModelThinking, measuredOutputTokens } from './model-meta.mjs';
 import { isShowcaseFixed } from './receipt.mjs';
 import { pickCellForMonth, pickLatestCell } from './run-month.mjs';
 import { staffPicksFromCells } from './staff-picks.mjs';
 
-export function glanceFromReceipt(receipt) {
-  if (!receipt || typeof receipt !== 'object') return null;
+function playbackStatus(evaluation, outputSha256) {
+  if (
+    evaluation?.schemaVersion !== 2 ||
+    evaluation.rubric !== 'quality-v2' ||
+    !outputSha256 ||
+    evaluation.artifactSha256 !== outputSha256
+  ) {
+    return 'unknown';
+  }
+  const checks = evaluation.task?.checks;
+  const gates = ['loads', 'coreExperience', 'expectedBehavior', 'runtimeStability'];
+  if (!gates.every((key) => typeof checks?.[key] === 'boolean')) return 'unknown';
+  return gates.every((key) => checks[key]) ? 'passed' : 'failed';
+}
+
+export function glanceFromReceipt(receipt, evaluation, outputSha256) {
   return {
-    durationMs: receipt.durationMs,
-    harness: receipt.harness || '',
-    contributor: receipt.contributor || null,
-    limitations: Array.isArray(receipt.limitations) ? receipt.limitations : [],
+    outputTokens: measuredOutputTokens(receipt?.tokenUsage),
+    playback: playbackStatus(evaluation, outputSha256),
+    durationMs: receipt?.durationMs,
+    harness: receipt?.harness || '',
+    contributor: receipt?.contributor || null,
+    limitations: Array.isArray(receipt?.limitations) ? receipt.limitations : [],
     showcaseFixed: isShowcaseFixed(receipt),
   };
 }
@@ -70,12 +86,16 @@ export function assignPromptRevisions(cells) {
   return { cells: next, promptRevisions };
 }
 
+function matchesModel(cell, id) {
+  return cell.model === id || cell.modelKey === id;
+}
+
 export function findCell(cells, { model, experiment, level, promptRevision, date, month } = {}) {
   const lvl = level == null ? null : String(level).toUpperCase();
   const rev = promptRevision == null ? null : Number(promptRevision);
   const pin = date == null || date === '' ? null : date;
   const matches = (cells || []).filter((cell) => {
-    if (model != null && cell.model !== model && cell.modelKey !== model) return false;
+    if (model != null && !matchesModel(cell, model)) return false;
     if (experiment != null && cell.experiment !== experiment) return false;
     if (lvl != null && cell.level !== lvl) return false;
     if (rev != null && Number(cell.promptRevision) !== rev) return false;
@@ -114,6 +134,32 @@ export function latestDateFor(cells, { experiment, level, promptRevision } = {})
 
 function countBy(cells, statusList) {
   return cells.filter((cell) => statusList.includes(cell.status)).length;
+}
+
+function modelRow(id, cells) {
+  return {
+    id,
+    complete: countBy(cells, ['complete']),
+    unavailable: countBy(cells, ['unavailable']),
+    pending: countBy(cells, ['pending', 'missing']),
+    failed: countBy(cells, ['failed', 'blocked']),
+    playable: cells.filter((cell) => cell.src).length,
+  };
+}
+
+export function viewerModels({ models, cells }) {
+  const ids = models.flatMap(({ id }) => {
+    const mine = cells.filter((cell) => cell.model === id);
+    const keys = new Set(mine.map((cell) => cell.modelKey || id));
+    return keys.size > 1 ? [...keys] : [id];
+  });
+  // A raw key retained for uncaptured effort still selects all its takes, like a legacy link.
+  return [...new Set(ids)].map((id) =>
+    modelRow(
+      id,
+      cells.filter((cell) => matchesModel(cell, id)),
+    ),
+  );
 }
 
 export function buildCatalogFromCells(cells, extras = {}) {
@@ -169,17 +215,12 @@ export function buildCatalogFromCells(cells, extras = {}) {
     modelIds.push(cell.model);
   }
   modelIds.sort((a, b) => a.localeCompare(b));
-  const models = modelIds.map((id) => {
-    const mine = keyed.filter((cell) => cell.model === id);
-    return {
+  const models = modelIds.map((id) =>
+    modelRow(
       id,
-      complete: countBy(mine, ['complete']),
-      unavailable: countBy(mine, ['unavailable']),
-      pending: countBy(mine, ['pending', 'missing']),
-      failed: countBy(mine, ['failed', 'blocked']),
-      playable: mine.filter((cell) => cell.src).length,
-    };
-  });
+      keyed.filter((cell) => cell.model === id),
+    ),
+  );
 
   return {
     generatedAt: extras.generatedAt || new Date().toISOString(),

@@ -14,24 +14,24 @@ import {
 } from '../scripts/model-meta.mjs';
 
 describe('model releases', () => {
-  it('orders newest first, shares dates across thinking variants, and puts unknowns last', () => {
+  it('puts undated models first, then orders models and thinking variants by newest release', () => {
     const ids = [
-      'unreleased',
       'gpt-6.1-terra-max',
       'gpt-6.1-sol-max',
       'opus-4.6',
+      'unreleased',
       'claude-opus-5-5-max',
       'claude-haiku-5-5',
       'claude-opus-5-5-high',
     ];
     expect(ids.sort(compareModelReleases)).toEqual([
+      'unreleased',
       'gpt-6.1-terra-max',
       'claude-haiku-5-5',
       'gpt-6.1-sol-max',
       'claude-opus-5-5-high',
       'claude-opus-5-5-max',
       'opus-4.6',
-      'unreleased',
     ]);
     expect(modelReleaseDate('cursor-grok-4.6-high')).toBe('2026-08-12');
     expect(modelReleaseDate('gpt-6.1-terra')).toBe('2026-10-26');

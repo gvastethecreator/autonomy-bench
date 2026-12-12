@@ -105,6 +105,11 @@ describe('gallery query', () => {
     const read = readQuery(qs, { filmDefault: false });
     expect(read.mode).toBe('compare');
     expect(read.compareSlots).toEqual(state.compareSlots);
+    expect(read.filmCompact).toBe(false);
+    const pair = writeQuery({ ...state, compareCount: 2, filmCompact: true });
+    expect(new URLSearchParams(pair).has('film')).toBe(false);
+    expect(readQuery(pair).filmCompact).toBe(true);
+    expect(readQuery(pair).compareSlots).toEqual(state.compareSlots.slice(0, 2));
   });
 
   it('caps parsed compare slots at three', () => {

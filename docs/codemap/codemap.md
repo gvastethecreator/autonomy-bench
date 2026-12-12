@@ -1,15 +1,15 @@
 # Code map: autonomy-bench
 
-Generated: 2026-12-03T20:06:37Z | Commit: `1f238c99e48d` | Schema: 2
-Generation: `0e99bea209ae6055cc0a58ed4d4720b999fddee8e8b983d56b6ce48b9932d7d8`
+Generated: 2026-12-12T02:13:31Z | Commit: `6d16690a4dbe` | Schema: 2
+Generation: `f8ea265651b9b0e9c669616e616e51457b3c5e43f9ba21222a665bda9464f66a`
 Scope: . | Inventory: tracked
-Nodes: 67 | Edges: 306 | Flows: 0
+Nodes: 68 | Edges: 315 | Flows: 0
 
 ## Coverage
 
-- Analysis: **partial**; 58 analyzed of 59 included files.
+- Analysis: **partial**; 59 analyzed of 60 included files.
 - Configuration files: 1; omitted untracked files: 0.
-- Unresolved references and analysis limits: 3.
+- Unresolved references and analysis limits: 4.
 - Static references and call paths do not prove runtime execution or test coverage.
 
 ## Modules
@@ -19,8 +19,8 @@ Nodes: 67 | Edges: 306 | Flows: 0
 - `external:javascript:node:fs` | external | External | callers: scripts/gallery-publish.mjs, scripts/gallery-publish.mjs, scripts/gallery-review-capture.mjs, scripts/gallery-review-capture.mjs | callees: none | tests: 9 | entry: none
 - `external:javascript:node:os` | external | External | callers: test/agent-pack.test.ts, test/agent-pack.test.ts, test/gallery-publish.test.ts, test/gallery-publish.test.ts | callees: none | tests: 5 | entry: none
 - `external:javascript:node:path` | external | External | callers: scripts/bench.mjs, scripts/bench.mjs, scripts/gallery-publish.mjs, scripts/gallery-publish.mjs | callees: none | tests: 10 | entry: none
-- `external:javascript:node:url` | external | External | callers: scripts/bench.mjs, scripts/bench.mjs, scripts/gallery.mjs, scripts/gallery.mjs | callees: none | tests: 7 | entry: none
-- `external:javascript:playwright-core` | external | External | callers: scripts/gallery-review-capture.mjs, scripts/gallery-review-sheets.mjs | callees: none | tests: 0 | entry: none
+- `external:javascript:node:url` | external | External | callers: scripts/bench.mjs, scripts/bench.mjs, scripts/gallery-thumbs.mjs, scripts/gallery-thumbs.mjs | callees: none | tests: 7 | entry: none
+- `external:javascript:playwright-core` | external | External | callers: scripts/gallery-review-capture.mjs, scripts/gallery-review-sheets.mjs, scripts/gallery-thumbs.mjs | callees: none | tests: 0 | entry: none
 - `external:javascript:pngjs` | external | External | callers: scripts/gallery-review-capture.mjs | callees: none | tests: 0 | entry: none
 - `external:javascript:vite-plus` | external | External | callers: test/agent-pack.test.ts, test/agent-pack.test.ts, test/brands.test.ts, test/brands.test.ts | callees: none | tests: 25 | entry: none
 - `package.json` | module | Repository | callers: none | callees: none | tests: 0 | entry: none
@@ -34,7 +34,7 @@ Nodes: 67 | Edges: 306 | Flows: 0
 - `scripts/gallery-publish.mjs` | module | Repository | callers: scripts/gallery.mjs, scripts/gallery.mjs, test/agent-pack.test.ts, test/agent-pack.test.ts | callees: external:javascript:node:crypto, external:javascript:node:crypto, external:javascript:node:fs, external:javascript:node:fs | tests: 2 | entry: none
 - `scripts/gallery-query.mjs` | module | Repository | callers: test/gallery-query.test.ts, test/gallery-query.test.ts | callees: none | tests: 1 | entry: none
 - `scripts/gallery-review-capture.mjs` | module | Repository | callers: none | callees: external:javascript:node:crypto, external:javascript:node:crypto, external:javascript:node:fs, external:javascript:node:fs | tests: 0 | entry: none
-- Showing 20 of 67 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
+- Showing 20 of 68 nodes. Query `impact --module <path>` or open the HTML hierarchy for the rest.
 
 ## Edges
 
@@ -88,13 +88,14 @@ Nodes: 67 | Edges: 306 | Flows: 0
 - `scripts/gallery-publish.mjs` -> `scripts/run-io.mjs` | calls
 - `scripts/gallery-publish.mjs` -> `scripts/run-io.mjs` | imports
 - `scripts/gallery-review-capture.mjs` -> `external:javascript:node:crypto` | calls
-- Showing 50 of 306 edges; JSON contains every edge and its evidence.
+- Showing 50 of 315 edges; JSON contains every edge and its evidence.
 
 ## Unknown
 
 - `scripts/gallery-review-capture.mjs:324`: object-member-call-not-resolved (chromium)
 - `scripts/gallery-review-sheets.mjs:176`: object-member-call-not-resolved (chromium)
-- `test/catalog.test.ts:62`: object-member-call-not-resolved (expect)
+- `scripts/gallery-thumbs.mjs:79`: object-member-call-not-resolved (chromium)
+- `test/catalog.test.ts:63`: object-member-call-not-resolved (expect)
 
 ## Flows
 
@@ -102,7 +103,7 @@ Nodes: 67 | Edges: 306 | Flows: 0
 
 ## Architecture changes
 
-- Nodes: +0 / -1; edges: +0 / -4.
+- Nodes: +0 / -0; edges: +0 / -0.
 - Boundary changes: 0; new cycles: 0.
 
 ## Read next

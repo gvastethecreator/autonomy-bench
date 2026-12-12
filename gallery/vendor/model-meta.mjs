@@ -183,6 +183,23 @@ export function formatTokenCount(n) {
   return String(Math.round(value));
 }
 
+const OUTPUT_TOKEN_KEYS = [
+  'output',
+  'completion',
+  'completionTokens',
+  'outputTokens',
+  'output_tokens',
+  'completion_tokens',
+];
+
+export function measuredOutputTokens(usage) {
+  for (const key of OUTPUT_TOKEN_KEYS) {
+    const count = usage?.[key];
+    if (Number.isSafeInteger(count) && count >= 0) return count;
+  }
+  return null;
+}
+
 export function formatTokenUsage(value) {
   if (value == null || value === '' || value === 'not captured' || value === 'not-captured') {
     return '';
@@ -200,13 +217,7 @@ export function formatTokenUsage(value) {
     'inputTokens',
     'input_tokens',
   ]);
-  const output = firstFinite(value, [
-    'output',
-    'completion',
-    'completionTokens',
-    'outputTokens',
-    'output_tokens',
-  ]);
+  const output = firstFinite(value, OUTPUT_TOKEN_KEYS);
   const cache = firstFinite(value, [
     'cache',
     'cached',

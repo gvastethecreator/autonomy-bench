@@ -6,6 +6,7 @@ import {
   glanceFromReceipt,
   latestDateFor,
   maxPromptRevision,
+  viewerModels,
 } from '../scripts/catalog.mjs';
 
 describe('catalog', () => {
@@ -197,6 +198,32 @@ describe('catalog', () => {
     expect(catalog.cells[0].thinking).toBe('high');
     expect(catalog.cells[0].modelKey).toBe('grok-4.6-high');
     expect(catalog.cells[0].model).toBe('grok-4.6');
+    expect(viewerModels(catalog)).toEqual(catalog.models);
+  });
+
+  it('splits ambiguous efforts only in the viewer and counts the takes each link can open', () => {
+    const model = 'gpt-6.3-astra';
+    const low = { model, receipt: { reasoning: 'low' }, status: 'complete', src: 'low.html' };
+    const max = { model, receipt: { reasoning: 'max' }, status: 'blocked', src: null };
+    const catalog = buildCatalogFromCells([low, max]);
+    expect(viewerModels(catalog)).toMatchObject([
+      { id: model + '-low', complete: 1, playable: 1, failed: 0 },
+      { id: model + '-max', complete: 0, playable: 0, failed: 1 },
+    ]);
+    expect(catalog.models).toMatchObject([{ id: model, complete: 1, failed: 1 }]);
+    expect(findCell(catalog.cells, { model: model + '-low' })?.src).toBe('low.html');
+
+    const mixed = buildCatalogFromCells([
+      low,
+      max,
+      { model, status: 'pending', src: 'unknown.html' },
+      { model: model + '-max', status: 'complete', src: 'max.html' },
+    ]);
+    expect(viewerModels(mixed)).toMatchObject([
+      { id: model + '-low', playable: 1 },
+      { id: model + '-max', playable: 1, failed: 1 },
+      { id: model, playable: 2, pending: 1 },
+    ]);
   });
 
   it('lists preferred experiments that have no published cells', () => {
@@ -239,5 +266,30 @@ describe('catalog', () => {
       })?.showcaseFixed,
     ).toBe(true);
     expect(glanceFromReceipt({ durationMs: 10 })?.showcaseFixed).toBe(false);
+  });
+
+  it('keeps total-only usage and missing, partial or stale playback evidence unknown', () => {
+    const receipt = { tokenUsage: { total_tokens: 100 } };
+    const sha = 'a'.repeat(64);
+    const checks = { loads: true, coreExperience: true, expectedBehavior: false };
+    const evaluation = {
+      schemaVersion: 2,
+      rubric: 'quality-v2',
+      artifactSha256: sha,
+      task: { checks },
+    };
+    expect(glanceFromReceipt(receipt)).toMatchObject({ outputTokens: null, playback: 'unknown' });
+    expect(glanceFromReceipt(receipt, evaluation, sha)?.playback).toBe('unknown');
+    const failed = { ...evaluation, task: { checks: { ...checks, runtimeStability: true } } };
+    expect(glanceFromReceipt(null, failed, sha)).toEqual({
+      outputTokens: null,
+      playback: 'failed',
+      durationMs: undefined,
+      harness: '',
+      contributor: null,
+      limitations: [],
+      showcaseFixed: false,
+    });
+    expect(glanceFromReceipt(receipt, failed, 'b'.repeat(64))?.playback).toBe('unknown');
   });
 });

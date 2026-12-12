@@ -138,7 +138,7 @@ describe('publishRun', () => {
       startedAt: 'not captured',
       completedAt: 'not captured',
       durationMs: 1200,
-      tokenUsage: 'not captured',
+      tokenUsage: { output_tokens: 300, reasoning_output_tokens: 100, total_tokens: 800 },
       contributor: {
         github: 'gvastethecreator',
         avatarUrl: 'https://github.com/gvastethecreator.png',
@@ -164,6 +164,7 @@ describe('publishRun', () => {
     expect(cells[0].evaluationSrc).toContain('evaluation.json');
     expect(cells[0].evaluation.rubric).toBe('quality-v2');
     const catalog = writeCatalogFile(galleryDir, suite);
+    expect(catalog.cells[0].glance).toMatchObject({ outputTokens: 300, playback: 'passed' });
     expect(catalog.cells[0].prompt).toBeUndefined();
     expect(catalog.cells[0].receipt).toBeUndefined();
     expect(catalog.promptRevisions[0].prompt).toContain('Create a ride');

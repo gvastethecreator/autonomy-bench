@@ -25,7 +25,7 @@ export function readQuery(search, { filmDefault = false } = {}) {
   const q = asSearch(search);
   const modeRaw = q.get('mode') || '';
   const filmQ = (q.get('film') || '').toLowerCase();
-  let filmCompact = filmDefault;
+  let filmCompact = modeRaw === 'compare' || filmDefault;
   if (filmQ === 'compact') filmCompact = true;
   else if (filmQ === 'open') filmCompact = false;
   return {
@@ -67,11 +67,12 @@ export function writeQuery(state, { filmDefault = false } = {}) {
     params.set(
       'slots',
       state.compareSlots
+        .slice(0, state.compareCount)
         .map((slot) => [slot.model, slot.experiment || '', slot.level || 'A'].join('~'))
         .join(','),
     );
   }
-  if (state.filmCompact !== filmDefault) {
+  if (state.filmCompact !== (state.mode === 'compare' || filmDefault)) {
     params.set('film', state.filmCompact ? 'compact' : 'open');
   }
   return params.toString();
